@@ -1,0 +1,72 @@
+# One stage of the Android engine build, see android/stage.sh.
+name: android-stage
+on:
+  workflow_call:
+    inputs:
+      cpu: { type: string, required: true }
+      stage: { type: number, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WORK: /mnt/oxbow
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Look for a finished APK
+        id: look
+        run: |
+          names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name')
+          grep -qx 'oxbow-android-${{ inputs.cpu }}' <<< "$names" && echo done=1 >> "$GITHUB_OUTPUT" || true
+          . android/engine.env
+          prev=out-${{ inputs.cpu }}-$((${{ inputs.stage }} - 1))
+          if grep -qx "$prev" <<< "$names"; then
+            echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"; echo "name=$prev" >> "$GITHUB_OUTPUT"
+          elif [ ${{ inputs.stage }} = 1 ] && [ -n "$RESUME_RUN" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME_RUN/artifacts?per_page=100" --jq '.artifacts[]|select(.expired|not).name' | grep '^out-${{ inputs.cpu }}-' | sort -V | tail -1)
+            echo "run=$RESUME_RUN" >> "$GITHUB_OUTPUT"; echo "name=$last" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Make room
+        if: '!steps.look.outputs.done'
+        run: |
+          df -h / /mnt; nproc; free -g
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/local/julia* /opt/az /opt/microsoft /opt/google
+          sudo docker image prune -af > /dev/null || true
+          df -h / /mnt
+          # Use whichever disk has more room, and add swap for the big links.
+          root=$(df --output=avail / | tail -1); mnt=$(df --output=avail /mnt | tail -1)
+          [ "$root" -gt "$mnt" ] && echo "WORK=$HOME/oxbow-work" >> "$GITHUB_ENV" && WORK=$HOME/oxbow-work
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo swapoff -a; sudo rm -f /mnt/swapfile /swapfile
+          sudo fallocate -l 12G /swap2 && sudo chmod 600 /swap2 && sudo mkswap /swap2 && sudo swapon /swap2
+      - uses: actions/download-artifact@v4
+        if: '!steps.look.outputs.done && steps.look.outputs.name'
+        with:
+          name: ${{ steps.look.outputs.name }}
+          run-id: ${{ steps.look.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ env.WORK }}
+      - name: Compile
+        id: compile
+        if: '!steps.look.outputs.done'
+        run: |
+          android/stage.sh ${{ inputs.cpu }} "$WORK" 235
+          if [ -f "$WORK/Oxbow.apk" ]; then echo apk=1 >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: '!cancelled() && !steps.look.outputs.done'
+        with:
+          name: out-${{ inputs.cpu }}-${{ inputs.stage }}
+          path: ${{ env.WORK }}/out.tar.zst
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: steps.compile.outputs.apk
+        with:
+          name: oxbow-android-${{ inputs.cpu }}
+          path: ${{ env.WORK }}/Oxbow.apk

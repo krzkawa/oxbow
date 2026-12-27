@@ -1,0 +1,19 @@
+name: android
+on:
+  push:
+    branches: [android]
+    paths: ['android/**', '.github/workflows/android*.yml', 'crates/shields/**']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: android-engine
+jobs:
+  s1: { strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 1 } }
+  s2: { needs: s1, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 2 } }
+  s3: { needs: s2, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 3 } }
+  s4: { needs: s3, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 4 } }
+  s5: { needs: s4, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 5 } }
+  s6: { needs: s5, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 6 } }
+  s7: { needs: s6, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 7 } }
+  s8: { needs: s7, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 8 } }

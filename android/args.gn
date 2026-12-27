@@ -1,0 +1,16 @@
+target_os = "android"
+is_desktop_android = true  # turns on Chromium's extension system
+is_debug = false
+is_component_build = false
+is_official_build = false  # a full link-time optimised build needs over 16 GB of memory
+dcheck_always_on = false
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+android_static_analysis = "off"
+treat_warnings_as_errors = false
+use_remoteexec = false
+use_siso = false
+chrome_pgo_phase = 0
