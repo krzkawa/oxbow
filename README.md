@@ -15,6 +15,7 @@ It is an independent project with its own name and code, not a Brave product.
 
 ```sh
 cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
+export CEF_PATH=$PWD/.cef                # where the engine is downloaded to
 bundle-cef-app oxbow -o dist --release   # on macOS, leave out --release
 ```
 
