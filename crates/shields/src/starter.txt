@@ -1,0 +1,12 @@
+! Oxbow starter rules: used until the full filter lists have been downloaded.
+||doubleclick.net^$third-party
+||googlesyndication.com^$third-party
+||google-analytics.com^$third-party
+||googletagmanager.com^$third-party
+||connect.facebook.net^$third-party
+||scorecardresearch.com^$third-party
+||adnxs.com^$third-party
+||criteo.com^$third-party
+||taboola.com^$third-party
+||outbrain.com^$third-party
+##ins.adsbygoogle

@@ -1,0 +1,23 @@
+[package]
+name = "oxbow-shields"
+description = "Ad, tracker and tracking-parameter blocking for the Oxbow browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["download"]
+# Fetching filter lists. Off for Android, where the app shell does it.
+download = ["dep:ureq"]
+
+[dependencies]
+# Without the default `single-thread` feature the engine is Send + Sync, which
+# the browser needs because requests arrive on Chromium's IO thread.
+adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+ureq = { version = "3", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

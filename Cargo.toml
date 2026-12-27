@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/shields", "crates/browser"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

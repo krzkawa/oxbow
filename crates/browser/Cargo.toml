@@ -1,0 +1,43 @@
+[package]
+name = "oxbow"
+description = "A Rust desktop browser on the Chromium engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Windows runs the browser as a DLL started by CEF's sandbox bootstrap program.
+[lib]
+name = "oxbow_browser"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "oxbow"
+
+[[bin]]
+name = "oxbow_helper"
+
+[features]
+default = ["sandbox", "download"]
+# Downloads and refreshes the full filter lists.
+download = ["oxbow-shields/download"]
+sandbox = ["cef/sandbox"]
+# Type-checks without downloading Chromium. The result can't be linked or run.
+check-only = ["cef/dox"]
+
+[package.metadata.cef.bundle]
+helper_name = "oxbow_helper"
+resources_path = "resources"
+
+[dependencies]
+cef = { version = "=158.1.1", default-features = false }
+directories = "6"
+oxbow-shields = { path = "../shields", default-features = false }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSEvent", "NSResponder"] }
+objc2-foundation = "0.3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation"] }
