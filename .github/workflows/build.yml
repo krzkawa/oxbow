@@ -21,6 +21,10 @@ jobs:
       CEF_PATH: ${{ github.workspace }}/.cef
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+          cache-directories: .cef
       - run: cargo test -p oxbow-shields
       - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
       - name: Package (Linux)
@@ -54,6 +58,13 @@ jobs:
           node tests/smoke.mjs dist/oxbow.app/Contents/MacOS/oxbow
       - run: tar -czf oxbow-${{ matrix.name }}.tar.gz dist
         shell: bash
+      - if: failure() && runner.os == 'macOS'
+        run: screencapture -x screen.png
+      - if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-${{ matrix.name }}
+          path: screen.png
       - uses: actions/upload-artifact@v4
         with:
           name: oxbow-${{ matrix.name }}

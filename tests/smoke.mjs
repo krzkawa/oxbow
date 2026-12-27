@@ -2,6 +2,7 @@
 // Usage: node tests/smoke.mjs <path to oxbow> [screenshot folder]
 import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -27,6 +28,10 @@ const browser = spawn(
   [
     ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
     "--no-proxy-server",
+    // Keeps macOS from asking for the keychain password.
+    "--use-mock-keychain",
+    "--enable-logging",
+    `--log-file=${join(profile, "browser.log")}`,
     "--remote-debugging-port=9333",
     "--host-resolver-rules=MAP cdn.taboola.com 127.0.0.1",
     `--load-extension=${extensions}`,
@@ -35,9 +40,15 @@ const browser = spawn(
   {
     cwd: dirname(exe),
     env: { ...process.env, OXBOW_PROFILE: profile },
-    stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"],
+    stdio: ["ignore", "ignore", "pipe"],
   },
 );
+
+let output = "";
+browser.stderr.on("data", (chunk) => (output += chunk));
+let ended = "still running";
+browser.on("exit", (code, signal) => (ended = `exited: ${code ?? signal}`));
+browser.on("error", (e) => (ended = e.message));
 
 async function until(what, get, ms = 20000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
@@ -155,6 +166,10 @@ try {
   check("Shields panel shows the blocked total", Number(panel.total) >= 1, panel.total);
 } catch (e) {
   check("run finished", false, e.message);
+  console.log(`browser ${ended}`);
+  console.log(await targets().catch((err) => `no answer from the browser: ${err.cause ?? err}`));
+  const log = await readFile(join(profile, "browser.log"), "utf8").catch(() => "");
+  console.log((output + log).split("\n").slice(-60).join("\n"));
 } finally {
   browser.kill();
   server.close();
