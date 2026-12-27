@@ -34,7 +34,7 @@ const browser = spawn(
   ],
   {
     cwd: dirname(exe),
-    env: { ...process.env, OXBOW_PROFILE: profile, LD_LIBRARY_PATH: dirname(exe) },
+    env: { ...process.env, OXBOW_PROFILE: profile },
     stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"],
   },
 );

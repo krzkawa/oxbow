@@ -5,9 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-# Windows runs the browser as a DLL started by CEF's sandbox bootstrap program.
+# Windows runs the browser as oxbow.dll, started by CEF's sandbox bootstrap
+# program, so the library has to have the browser's name.
 [lib]
-name = "oxbow_browser"
+name = "oxbow"
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]

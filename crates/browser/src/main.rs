@@ -5,7 +5,7 @@
 
 #[cfg(not(all(target_os = "windows", feature = "sandbox")))]
 fn main() {
-    let code = oxbow_browser::run(cef::args::Args::new, std::ptr::null_mut());
+    let code = oxbow::run(cef::args::Args::new, std::ptr::null_mut());
     std::process::exit(code);
 }
 
