@@ -1,0 +1,133 @@
+diff --git a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+index 7206712..6edf166 100644
+--- a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
++++ b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+@@ -20,6 +20,7 @@
+ #include "chrome/grit/contextual_tasks_extension_resources.h"
+ #include "extensions/buildflags/buildflags.h"
+ #include "extensions/common/constants.h"
++#include "extensions/common/oxbow_constants.h"
+ #include "printing/buildflags/buildflags.h"
+ #include "ui/webui/buildflags.h"
+ 
+@@ -47,6 +48,7 @@ bool IsComponentExtensionAllowlisted(const std::string& extension_id) {
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+       extension_misc::kNewTabPageExtensionId,
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
++      extension_misc::kOxbowUserscriptsExtensionId,
+       extension_misc::kPdfExtensionId,
+ #if BUILDFLAG(IS_CHROMEOS)
+       extension_misc::kAssessmentAssistantExtensionId,
+@@ -108,6 +110,7 @@ bool IsComponentExtensionAllowlisted(int manifest_resource_id) {
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+     case IDR_NETWORK_SPEECH_SYNTHESIS_MANIFEST:
+     case IDR_NETWORK_SPEECH_SYNTHESIS_MANIFEST_MV3:
++    case IDR_OXBOW_USERSCRIPTS_MANIFEST:
+     case IDR_WEBSTORE_MANIFEST:
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+diff --git a/chrome/browser/extensions/component_loader.cc b/chrome/browser/extensions/component_loader.cc
+index 348e6c2..ef86d7b 100644
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -817,6 +817,11 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+   }
+ 
++  if (!skip_session_components) {
++    Add(IDR_OXBOW_USERSCRIPTS_MANIFEST,
++        base::FilePath(FILE_PATH_LITERAL("oxbow_userscripts")));
++  }
++
+   AddAimEligibilityExtension();
+   AddNewTabPageExtension();
+   AddGlicExtension();
+diff --git a/chrome/browser/resources/BUILD.gn b/chrome/browser/resources/BUILD.gn
+index b4d5832..5dd7f6b 100644
+--- a/chrome/browser/resources/BUILD.gn
++++ b/chrome/browser/resources/BUILD.gn
+@@ -272,6 +272,20 @@ if (enable_extensions_core) {
+       "network_speech_synthesis/mv3/service_worker.js",
+       "network_speech_synthesis/mv3/tts_extension.js",
+       "network_speech_synthesis/tts_extension.js",
++      "oxbow_userscripts/gm.js",
++      "oxbow_userscripts/icon.png",
++      "oxbow_userscripts/install.html",
++      "oxbow_userscripts/install.js",
++      "oxbow_userscripts/manage.html",
++      "oxbow_userscripts/manage.js",
++      "oxbow_userscripts/manifest.json",
++      "oxbow_userscripts/meta.js",
++      "oxbow_userscripts/popup.html",
++      "oxbow_userscripts/popup.js",
++      "oxbow_userscripts/store.js",
++      "oxbow_userscripts/style.css",
++      "oxbow_userscripts/ui.js",
++      "oxbow_userscripts/worker.js",
+       "reading_mode_gdocs_helper/content.js",
+       "reading_mode_gdocs_helper/gdocs_script.js",
+       "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/background.js",
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index 37f5f7e..df82c1f 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -25,6 +25,22 @@
+       <include name="IDR_GLIC_EXTENSION_MANIFEST" file="glic/extension/manifest.json" resource_path="glic_extension/manifest.json" type="BINDATA" />
+       <include name="IDR_GLIC_EXTENSION_BACKGROUND_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tsc/background.js" use_base_dir="false" resource_path="glic_extension/background.js" type="BINDATA" />
+ 
++      <!-- Userscript manager. -->
++      <include name="IDR_OXBOW_USERSCRIPTS_GM_JS" file="oxbow_userscripts/gm.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_ICON_PNG" file="oxbow_userscripts/icon.png" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_INSTALL_HTML" file="oxbow_userscripts/install.html" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_INSTALL_JS" file="oxbow_userscripts/install.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_MANAGE_HTML" file="oxbow_userscripts/manage.html" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_MANAGE_JS" file="oxbow_userscripts/manage.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_MANIFEST" file="oxbow_userscripts/manifest.json" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_META_JS" file="oxbow_userscripts/meta.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_POPUP_HTML" file="oxbow_userscripts/popup.html" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_POPUP_JS" file="oxbow_userscripts/popup.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_STORE_JS" file="oxbow_userscripts/store.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_STYLE_CSS" file="oxbow_userscripts/style.css" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_UI_JS" file="oxbow_userscripts/ui.js" type="BINDATA" />
++      <include name="IDR_OXBOW_USERSCRIPTS_WORKER_JS" file="oxbow_userscripts/worker.js" type="BINDATA" />
++
+       <!-- Hangout Services extension, included in Google Chrome builds only. -->
+       <if expr="_google_chrome or enable_hangout_services_extension">
+         <include name="IDR_HANGOUT_SERVICES_BACKGROUND_HTML" file="hangout_services/background.html" type="BINDATA" />
+diff --git a/extensions/browser/user_script_manager.cc b/extensions/browser/user_script_manager.cc
+index 29188e1..3214158 100644
+--- a/extensions/browser/user_script_manager.cc
++++ b/extensions/browser/user_script_manager.cc
+@@ -18,6 +18,7 @@
+ #include "extensions/browser/scripting_utils.h"
+ #include "extensions/browser/state_store.h"
+ #include "extensions/browser/user_script_loader.h"
++#include "extensions/common/oxbow_constants.h"
+ #include "extensions/common/api/content_scripts.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/features/feature_developer_mode_only.h"
+@@ -248,6 +249,12 @@ EmbedderUserScriptLoader* UserScriptManager::CreateEmbedderUserScriptLoader(
+ 
+ bool UserScriptManager::IsUserScriptPrefEnabled(
+     const ExtensionId& extension_id) const {
++  // Running userscripts is all that the built-in manager is for, so it needs no
++  // switch. The user agrees to each script when installing it.
++  if (extension_id == extension_misc::kOxbowUserscriptsExtensionId) {
++    return true;
++  }
++
+   bool user_scripts_pref_allowed = false;
+   ExtensionPrefs::Get(browser_context_)
+       ->ReadPrefAsBoolean(extension_id, kUserScriptsAllowedPref,
+diff --git a/extensions/common/BUILD.gn b/extensions/common/BUILD.gn
+index 1131f2e..9f11249 100644
+--- a/extensions/common/BUILD.gn
++++ b/extensions/common/BUILD.gn
+@@ -55,6 +55,7 @@ source_set("constants_impl") {
+   sources = [
+     "constants.cc",
+     "constants.h",
++    "oxbow_constants.h",
+     "logging_constants.h",
+   ]
+ 

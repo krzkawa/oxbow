@@ -1,0 +1,135 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+index c378ef5..4625051 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/toolbar/ToolbarManager.java
+@@ -2826,7 +2826,7 @@ public class ToolbarManager
+                                                         mActivityTabProvider.asObservable(),
+                                                         mTabCreatorManager.getTabCreator(false),
+                                                         getBrowsingModeThemeColorProvider(),
+-                                                        (ToolbarTablet) mToolbarLayout,
++                                                        mToolbarLayout,
+                                                         contextMenuPopulatorFactory,
+                                                         selectionDropdownMenuDelegate,
+                                                         mTabModelSelector,
+diff --git a/chrome/browser/ui/android/toolbar/BUILD.gn b/chrome/browser/ui/android/toolbar/BUILD.gn
+index ce0a39a..7a6cd4e 100644
+--- a/chrome/browser/ui/android/toolbar/BUILD.gn
++++ b/chrome/browser/ui/android/toolbar/BUILD.gn
+@@ -211,6 +211,8 @@ android_library("core_java") {
+     "java/src/org/chromium/chrome/browser/toolbar/top/CaptureReadinessResult.java",
+     "java/src/org/chromium/chrome/browser/toolbar/top/NavigationPopup.java",
+     "java/src/org/chromium/chrome/browser/toolbar/top/OptionalBrowsingModeButtonController.java",
++    "java/src/org/chromium/chrome/browser/toolbar/top/OxbowShields.java",
++    "java/src/org/chromium/chrome/browser/toolbar/top/OxbowShieldsButton.java",
+     "java/src/org/chromium/chrome/browser/toolbar/top/PhoneCaptureStateToken.java",
+     "java/src/org/chromium/chrome/browser/toolbar/top/ResourceFactory.java",
+     "java/src/org/chromium/chrome/browser/toolbar/top/TabSwitcherActionMenuCoordinator.java",
+@@ -424,6 +426,7 @@ android_resources("java_resources") {
+     "java/res/drawable/ic_audio_spark_24dp.xml",
+     "java/res/drawable/ic_close_all_tabs.xml",
+     "java/res/drawable/ic_download_in_progress.xml",
++    "java/res/drawable/ic_oxbow_shields.xml",
+     "java/res/drawable/ic_widgets.xml",
+     "java/res/drawable/modern_toolbar_text_box_background_with_primary_color_square.xml",
+     "java/res/drawable/optional_button_background.xml",
+diff --git a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
+index 9e1f21d..378652d 100644
+--- a/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
++++ b/chrome/browser/ui/android/toolbar/java/res/layout/toolbar_phone.xml
+@@ -59,6 +59,19 @@ found in the LICENSE file.
+         android:focusable="false"
+         android:focusableInTouchMode="false">
+ 
++        <!-- Right beside the address bar, like the extensions after it. -->
++        <org.chromium.ui.widget.ChromeImageButton
++            android:id="@+id/oxbow_shields_button"
++            style="@style/ToolbarHoverableButton"
++            android:src="@drawable/ic_oxbow_shields"
++            app:tint="@color/default_icon_color_tint_list" />
++
++        <ViewStub
++            android:id="@+id/extensions_toolbar_container_stub"
++            android:inflatedId="@+id/extensions_toolbar_container"
++            android:layout_width="wrap_content"
++            android:layout_height="@dimen/toolbar_button_height" />
++
+         <ViewStub
+             android:id="@+id/optional_button_stub"
+             android:inflatedId="@+id/optional_toolbar_button_container"
+diff --git a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
+index 0ff82a3..97abda7 100644
+--- a/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
++++ b/chrome/browser/ui/android/toolbar/java/src/org/chromium/chrome/browser/toolbar/top/ToolbarPhone.java
+@@ -90,6 +90,7 @@ import org.chromium.chrome.browser.toolbar.ToolbarTabController;
+ import org.chromium.chrome.browser.toolbar.ToolbarVariationUtils;
+ import org.chromium.chrome.browser.toolbar.back_button.BackButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.download_button.DownloadButtonCoordinator;
++import org.chromium.chrome.browser.toolbar.extensions.ExtensionsToolbarCoordinator;
+ import org.chromium.chrome.browser.toolbar.forward_button.ForwardButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.home_button.HomeButtonCoordinator;
+ import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
+@@ -163,6 +164,8 @@ public class ToolbarPhone extends ToolbarLayout
+     private MonotonicObservableSupplier<Tracker> mTrackerSupplier;
+ 
+     private ViewGroup mToolbarButtonsContainer;
++    private @Nullable ExtensionsToolbarCoordinator mExtensionsToolbarCoordinator;
++    private OxbowShieldsButton mShieldsButton;
+     private @MonotonicNonNull OptionalButtonCoordinator mOptionalButtonCoordinator;
+     // Non-null after inflation occurs.
+     private ImageView mHomeButton;
+@@ -382,6 +385,9 @@ public class ToolbarPhone extends ToolbarLayout
+             super.onFinishInflate();
+ 
+             mToolbarButtonsContainer = findViewById(R.id.toolbar_buttons);
++            mShieldsButton =
++                    new OxbowShieldsButton(
++                            findViewById(R.id.oxbow_shields_button), this::getToolbarDataProvider);
+             mHomeButton = findViewById(R.id.home_button);
+             mToolbarBackButton = findViewById(R.id.back_button);
+ 
+@@ -701,6 +707,7 @@ public class ToolbarPhone extends ToolbarLayout
+             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+             return;
+         }
++        fitExtensionButtons();
+         if (!mDisableLocationBarRelayout) {
+             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+ 
+@@ -729,6 +736,28 @@ public class ToolbarPhone extends ToolbarLayout
+         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+     }
+ 
++    /**
++     * A phone has room for the extensions button. An extension shows its own button only while its
++     * popup is open, because the popup hangs from it.
++     */
++    private void fitExtensionButtons() {
++        if (mExtensionsToolbarCoordinator == null) return;
++        int buttonWidth = getResources().getDimensionPixelSize(R.dimen.toolbar_button_width);
++        mExtensionsToolbarCoordinator.getMenuButtonWidthConsumer().updateVisibility(buttonWidth);
++        mExtensionsToolbarCoordinator.getRequestAccessButtonWidthConsumer().updateVisibility(0);
++        mExtensionsToolbarCoordinator
++                .getPoppedOutActionWidthConsumer()
++                .updateVisibility(buttonWidth);
++        mExtensionsToolbarCoordinator.getActionListWidthConsumer().updateVisibility(0);
++    }
++
++    @Override
++    public void setExtensionsToolbarCoordinator(
++            @Nullable ExtensionsToolbarCoordinator extensionsToolbarCoordinator) {
++        mExtensionsToolbarCoordinator = extensionsToolbarCoordinator;
++        ViewUtils.requestLayout(this, "ToolbarPhone.setExtensionsToolbarCoordinator");
++    }
++
+     /**
+      * Returns true if the location bar's unfocused width has changed, potentially causing updates
+      * to visual elements. If this happens during measurement pass, then toolbar's layout needs to
+@@ -2148,6 +2177,8 @@ public class ToolbarPhone extends ToolbarLayout
+             mOptionalButtonCoordinator.setBrandedColorScheme(brandedColorScheme);
+         }
+ 
++        if (mShieldsButton != null) mShieldsButton.setTint(tint);
++
+         // TODO(amaralp): Have the LocationBar listen to tint changes.
+         if (mLocationBar != null) mLocationBar.updateVisualsForState();
+ 

@@ -1,0 +1,15 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
+index 699d954..5f28a1d 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tab/TabImpl.java
+@@ -3131,7 +3131,9 @@ class TabImpl implements Tab {
+         }
+ 
+         boolean shouldRequestDesktopSite =
+-                DesktopSiteUtils.shouldOverrideDesktopSite(mProfile, url, getContext());
++                DesktopSiteUtils.shouldOverrideDesktopSite(mProfile, url, getContext())
++                        // The mobile version of the store has no install button.
++                        || (url != null && url.getHost().equals("chromewebstore.google.com"));
+ 
+         if (shouldRequestDesktopSite != currentRequestDesktopSite) {
+             // The user is not forcing any mode and we determined that we need to

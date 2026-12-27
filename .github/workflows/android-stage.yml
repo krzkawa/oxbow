@@ -55,7 +55,7 @@ jobs:
         id: compile
         if: '!steps.look.outputs.done'
         run: |
-          android/stage.sh ${{ inputs.cpu }} "$WORK" 235
+          android/stage.sh ${{ inputs.cpu }} "$WORK" 255
           if [ -f "$WORK/Oxbow.apk" ]; then echo apk=1 >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         if: '!cancelled() && !steps.look.outputs.done'

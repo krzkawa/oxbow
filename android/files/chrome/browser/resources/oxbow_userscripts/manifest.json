@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoVzmG0I9b7IXFhC6panFI/+zlHS7tr5XbJlNgbzDwoGUq//1IucZqu9XR5UF0XqTSUjpXZIH/uuXbGkEu+VY6Rc4JOeBVpd4CAg/xlpRolz/uA7H8LmL1hUKqGmvsskw06X76Gk1Ti+CLMuKGErhNtS4PpWpulOVl6s7J0lVNpg55LeBX107TtOeLk7ISYSLKcxqAHRk7dkLzI99qEB/LZ5lX/967b3r9HQt1n/k+6X1h+IQmMjxHL3hOyRnuTrRgzzRD0TjdvXt9oT28xVeuB2+jkTWRIsfOLKbfjUBdE/xWFmGd/cRVps5JyNW0Wi1x0qiosgqIOI8Kz598wGKCQIDAQAB",
   "name": "Userscripts",
   "description": "Runs userscripts on the sites they are made for.",
   "version": "1.0",

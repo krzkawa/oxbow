@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/shields", "crates/browser"]
+members = ["crates/shields", "crates/shields-android", "crates/browser"]
 
 [workspace.package]
 version = "0.1.0"
