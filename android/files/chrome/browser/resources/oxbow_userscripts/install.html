@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Install userscript</title>
+<link rel="stylesheet" href="style.css">
+<body class="page">
+<h1 id="name">Loading the script…</h1>
+<p id="problem" class="warn" role="alert" hidden></p>
+<section id="about" hidden>
+  <p id="description"></p>
+  <p class="soft" id="origin" style="overflow-wrap:anywhere"></p>
+  <div id="more" hidden><h2 class="warn">New in this version</h2><div class="sites" id="added"></div></div>
+  <h2>Runs on</h2>
+  <div class="sites" id="sites"></div>
+  <div id="can" hidden><h2>Can also</h2><ul id="abilities"></ul></div>
+  <p style="margin-top:16px">A userscript can read and change everything on these sites. Only install scripts you trust.</p>
+  <div class="bar">
+    <button id="install" class="main">Install</button>
+    <button id="source">Show code</button>
+    <button id="cancel">Cancel</button>
+  </div>
+  <textarea id="code" readonly hidden aria-label="Code"></textarea>
+</section>
+<script type="module" src="install.js"></script>
+</body>
+</html>

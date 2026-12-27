@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Userscripts",
+  "description": "Runs userscripts on the sites they are made for.",
+  "version": "1.0",
+  "minimum_chrome_version": "135",
+  "permissions": [
+    "userScripts", "storage", "unlimitedStorage", "tabs", "alarms",
+    "notifications", "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Userscripts" },
+  "options_ui": { "page": "manage.html", "open_in_tab": true },
+  "icons": { "128": "icon.png" },
+  "web_accessible_resources": [
+    { "resources": ["install.html"], "matches": ["<all_urls>"] }
+  ]
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Userscripts</title>
+<link rel="stylesheet" href="style.css">
+<body class="page">
+<h1>Userscripts</h1>
+<section id="list">
+  <form id="add" class="bar">
+    <input id="address" type="url" placeholder="Address of a .user.js file" aria-label="Address of a userscript" required>
+    <button class="main">Install</button>
+  </form>
+  <div class="bar">
+    <button id="new">Write a script</button>
+    <button id="open">Open a file</button>
+    <button id="update">Check for updates</button>
+    <input id="file" type="file" hidden>
+  </div>
+  <p id="note" role="status" hidden></p>
+  <ul id="scripts"></ul>
+  <p id="empty" class="soft" hidden>No userscripts yet. Tap a link to a .user.js file on any site, such as Greasy Fork, to install one.</p>
+</section>
+<section id="editor" hidden>
+  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Script"></textarea>
+  <p id="problem" class="warn" role="alert" hidden></p>
+  <div class="bar" style="margin-top:12px">
+    <button id="save" class="main">Save</button>
+    <button id="cancel">Cancel</button>
+  </div>
+</section>
+<script type="module" src="manage.js"></script>
+</body>
+</html>
