@@ -22,7 +22,11 @@ await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const page = `http://127.0.0.1:${server.address().port}/`;
 
 const profile = mkdtempSync(join(tmpdir(), "oxbow-"));
-const extensions = ["extension", "extension-v2"].map((d) => join(here, d));
+// A refused extension opens an error box that halts the browser on Windows and
+// macOS, so the V2 one is only for engines built to accept it.
+const extensions = ["extension", ...(process.env.OXBOW_TEST_V2 ? ["extension-v2"] : [])].map((d) =>
+  join(here, d),
+);
 const browser = spawn(
   exe,
   [
