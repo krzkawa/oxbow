@@ -4,7 +4,7 @@
 #
 # Usage: engine/build.sh <x64|arm64> <work folder>
 # Runs on Linux and macOS, for the system it runs on. Needs 100 GB or more of
-# free disk, 16 GB or more of memory, and many hours.
+# free disk, 32 GB of memory, and many hours. On Linux, run check.sh first.
 set -euo pipefail
 
 arch=${1:?x64 or arm64}
@@ -28,6 +28,12 @@ automate() {
 
 src=$work/chromium/src
 [[ -d $src/cef ]] || automate --no-build --no-distrib
+
+if [[ $(uname -s) == Linux ]] && ! "$src/build/install-build-deps.sh" --quick-check; then
+  echo "Packages are missing. Run this, then start again:" >&2
+  echo "  sudo $src/build/install-build-deps.sh" >&2
+  exit 1
+fi
 
 for patch in "$here"/*.patch; do
   if git -C "$src" apply --reverse --check "$patch" 2>/dev/null; then
