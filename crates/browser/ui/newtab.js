@@ -16,7 +16,13 @@ document.getElementById("search").addEventListener("submit", (event) => {
 const icon = (url) =>
   chrome.runtime.getURL(`/_favicon/?size=64&pageUrl=${encodeURIComponent(url)}`);
 
-for (const { url, title } of (await chrome.topSites.get()).slice(0, 8)) {
+for (const button of document.querySelectorAll("[data-page]")) {
+  // Links to Chromium's own pages only open through the tabs API.
+  button.addEventListener("click", () => chrome.tabs.update({ url: button.dataset.page }));
+}
+
+const sites = document.getElementById("sites");
+for (const { url, title } of (await chrome.topSites.get()).slice(0, 6)) {
   const link = document.createElement("a");
   const img = document.createElement("img");
   const name = document.createElement("span");
@@ -25,7 +31,10 @@ for (const { url, title } of (await chrome.topSites.get()).slice(0, 8)) {
   img.alt = "";
   name.textContent = title || new URL(url).hostname;
   link.append(img, name);
-  document.getElementById("sites").append(link);
+  sites.append(link);
+  sites.hidden = false;
 }
 
-document.getElementById("total").textContent = (await state()).total.toLocaleString();
+const { total, session } = await state();
+document.getElementById("total").textContent = total.toLocaleString();
+document.getElementById("session").textContent = session.toLocaleString();

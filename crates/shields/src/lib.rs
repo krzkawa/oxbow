@@ -49,6 +49,8 @@ pub struct Shields {
     settings: Mutex<Settings>,
     /// Blocked requests by page address, for pages opened since the start.
     blocked: Mutex<HashMap<String, u32>>,
+    /// Running total when the browser started.
+    total_at_start: u64,
     first_run: bool,
     dir: PathBuf,
 }
@@ -60,9 +62,11 @@ impl Shields {
         let first_run = !dir.exists();
         // Marks the first run as done.
         let _ = fs::create_dir_all(&dir);
+        let settings = Settings::load(&dir);
         Self {
             engine: RwLock::new(Arc::new(build_engine(&dir))),
-            settings: Mutex::new(Settings::load(&dir)),
+            total_at_start: settings.blocked_total,
+            settings: Mutex::new(settings),
             blocked: Mutex::default(),
             first_run,
             dir,
@@ -161,6 +165,10 @@ impl Shields {
 
     pub fn blocked_total(&self) -> u64 {
         self.settings.lock().unwrap().blocked_total
+    }
+
+    pub fn blocked_this_session(&self) -> u64 {
+        self.blocked_total() - self.total_at_start
     }
 
     /// Writes the running total to disk. Call before quitting.
@@ -315,7 +323,11 @@ mod tests {
         s.decide(req(PAGE, "", "document"));
         assert_eq!((s.blocked_on(PAGE), s.blocked_total()), (0, 2));
         s.save().unwrap();
-        assert_eq!(Shields::open(dir.path()).blocked_total(), 2);
+        let again = Shields::open(dir.path());
+        assert_eq!(
+            (again.blocked_total(), again.blocked_this_session()),
+            (2, 0)
+        );
     }
 
     #[test]

@@ -33,6 +33,7 @@ const FILES: &[(&str, &[u8])] = files![
     "newtab.html",
     "newtab.css",
     "newtab.js",
+    "ridges.svg",
     "icon.svg",
     "icon.png",
 ];
@@ -196,6 +197,7 @@ fn answer(shields: &Shields, url: &str, post: bool) -> String {
         "enabled": shields.enabled_for(&page),
         "blocked": shields.blocked_on(&page),
         "total": shields.blocked_total(),
+        "session": shields.blocked_this_session(),
     })
     .to_string()
 }

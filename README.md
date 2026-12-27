@@ -31,7 +31,7 @@ cargo test -p oxbow-shields
 | | x64 | arm64 |
 |-|-|-|
 | Windows, macOS, Linux | built and checked | built and checked |
-| Android | not started | not started |
+| Android | in progress | in progress |
 
 CEF has no Android version. Android needs its own build of Chromium's source
 with the experimental desktop-Android extension support; `oxbow-shields`
@@ -47,8 +47,9 @@ extension, Shields, the Shields panel and the new tab page. It needs Node 22.
 Manifest V3 extensions work. Manifest V2 is switched off inside the ready-made
 Chromium engine, with no setting to turn it back on. The code is still there,
 so `engine/enable-manifest-v2.patch` re-enables it in an engine you build
-yourself. Building CEF needs 100 GB or more of disk, once per system and chip,
-and again for every Chromium update. After that:
+yourself with `engine/build.sh`. That has not been run yet. It needs 100 GB or
+more of disk, once per system and chip, and again for every Chromium update.
+After that:
 
 ```sh
 CEF_PATH=<your engine> OXBOW_TEST_V2=1 node tests/smoke.mjs <path to oxbow>
@@ -56,6 +57,12 @@ CEF_PATH=<your engine> OXBOW_TEST_V2=1 node tests/smoke.mjs <path to oxbow>
 
 The Chrome Web Store no longer offers Manifest V2 extensions, so they have to
 be installed from files. A later Chromium may delete the remaining code.
+
+## Shields button
+
+The Shields button is a small extension that ships inside the browser, because
+the ready-made engine has no way to add a button of our own to the toolbar.
+Oxbow's own engine is meant to replace it with a built-in button.
 
 ## Settings
 

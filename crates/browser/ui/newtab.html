@@ -3,15 +3,24 @@
 <meta charset="utf-8">
 <title>New Tab</title>
 <link rel="stylesheet" href="newtab.css">
+<header>
+  <dl>
+    <div><dt>Ads and trackers blocked</dt><dd id="total">0</dd></div>
+    <div><dt>Since you opened Oxbow</dt><dd id="session">0</dd></div>
+  </dl>
+  <time id="clock"></time>
+</header>
 <main>
-  <section class="top">
-    <p><b id="total">0</b> ads and trackers blocked</p>
-    <time id="clock"></time>
-  </section>
   <form id="search" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
     <input name="q" type="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off">
   </form>
-  <nav id="sites" aria-label="Most visited sites"></nav>
+  <nav id="sites" aria-label="Most visited sites" hidden></nav>
 </main>
+<footer>
+  <button data-page="chrome://bookmarks/" title="Bookmarks" aria-label="Bookmarks"><svg viewBox="0 0 24 24"><path d="M6.5 4h11v16L12 15.8 6.5 20z"/></svg></button>
+  <button data-page="chrome://history/" title="History" aria-label="History"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></button>
+  <button data-page="chrome://settings/" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+</footer>
 <script type="module" src="newtab.js"></script>
 </html>

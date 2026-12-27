@@ -10,7 +10,7 @@ use crate::{
 };
 
 const HOME: &str = "chrome://newtab/";
-const ACCENT: u32 = 0xff0f_766e;
+const ACCENT: u32 = 0xff14_4a54;
 
 wrap_app! {
     pub struct OxbowApp {

@@ -1,6 +1,6 @@
 import { isSite, state } from "./shields.js";
 
-chrome.action.setBadgeBackgroundColor({ color: "#0f766e" });
+chrome.action.setBadgeBackgroundColor({ color: "#144a54" });
 chrome.action.setBadgeTextColor({ color: "#ffffff" });
 
 async function update(tabId, url) {
