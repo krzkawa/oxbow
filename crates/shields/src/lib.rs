@@ -7,6 +7,7 @@ mod settings;
 pub mod update;
 
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, RwLock},
@@ -22,6 +23,7 @@ use url::Url;
 pub use params::strip_tracking_params;
 use settings::Settings;
 
+const MAX_PAGES: usize = 1000;
 const STARTER_RULES: &str = include_str!("starter.txt");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +47,9 @@ pub struct RequestInfo<'a> {
 pub struct Shields {
     engine: RwLock<Arc<Engine>>,
     settings: Mutex<Settings>,
+    /// Blocked requests by page address, for pages opened since the start.
+    blocked: Mutex<HashMap<String, u32>>,
+    first_run: bool,
     dir: PathBuf,
 }
 
@@ -52,9 +57,14 @@ impl Shields {
     /// Loads settings and downloaded filter lists from `dir`.
     pub fn open(dir: impl Into<PathBuf>) -> Self {
         let dir = dir.into();
+        let first_run = !dir.exists();
+        // Marks the first run as done.
+        let _ = fs::create_dir_all(&dir);
         Self {
             engine: RwLock::new(Arc::new(build_engine(&dir))),
             settings: Mutex::new(Settings::load(&dir)),
+            blocked: Mutex::default(),
+            first_run,
             dir,
         }
     }
@@ -76,6 +86,7 @@ impl Shields {
 
         // A navigation is judged by where it goes: the page being left has no say.
         if req.kind == "document" {
+            self.blocked.lock().unwrap().remove(page_key(req.url));
             if !self.enabled_for(req.url) || !req.method.eq_ignore_ascii_case("GET") {
                 return Decision::Allow;
             }
@@ -90,6 +101,7 @@ impl Shields {
         };
         let result = self.engine().check_network_request(&request);
         if result.important || (result.filter.is_some() && result.exception.is_none()) {
+            self.count_blocked(req.page_url);
             return Decision::Block;
         }
         result
@@ -136,6 +148,35 @@ impl Shields {
         settings.save(&self.dir)
     }
 
+    /// Whether this profile was created by this start of the browser.
+    pub fn is_first_run(&self) -> bool {
+        self.first_run
+    }
+
+    /// Requests blocked on `page_url` since it was last opened.
+    pub fn blocked_on(&self, page_url: &str) -> u32 {
+        let blocked = self.blocked.lock().unwrap();
+        blocked.get(page_key(page_url)).copied().unwrap_or(0)
+    }
+
+    pub fn blocked_total(&self) -> u64 {
+        self.settings.lock().unwrap().blocked_total
+    }
+
+    /// Writes the running total to disk. Call before quitting.
+    pub fn save(&self) -> std::io::Result<()> {
+        self.settings.lock().unwrap().save(&self.dir)
+    }
+
+    fn count_blocked(&self, page_url: &str) {
+        self.settings.lock().unwrap().blocked_total += 1;
+        let mut blocked = self.blocked.lock().unwrap();
+        if blocked.len() >= MAX_PAGES {
+            blocked.clear();
+        }
+        *blocked.entry(page_key(page_url).to_owned()).or_default() += 1;
+    }
+
     fn engine(&self) -> Arc<Engine> {
         self.engine.read().unwrap().clone()
     }
@@ -159,6 +200,10 @@ fn build_engine(dir: &Path) -> Engine {
         }
     }
     Engine::new_with_filter_set(set)
+}
+
+fn page_key(url: &str) -> &str {
+    url.split('#').next().unwrap_or(url)
 }
 
 fn is_web(url: &str) -> bool {
@@ -259,6 +304,18 @@ mod tests {
         assert!(again.enabled_for("https://other.example/"));
         again.set_enabled_for(PAGE, true).unwrap();
         assert_eq!(again.decide(req(TRACKER, PAGE, "script")), Decision::Block);
+    }
+
+    #[test]
+    fn counts_per_page_and_in_total() {
+        let (dir, s) = shields();
+        s.decide(req(TRACKER, PAGE, "script"));
+        s.decide(req(TRACKER, PAGE, "script"));
+        assert_eq!(s.blocked_on(&format!("{PAGE}#part")), 2);
+        s.decide(req(PAGE, "", "document"));
+        assert_eq!((s.blocked_on(PAGE), s.blocked_total()), (0, 2));
+        s.save().unwrap();
+        assert_eq!(Shields::open(dir.path()).blocked_total(), 2);
     }
 
     #[test]

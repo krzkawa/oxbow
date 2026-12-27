@@ -33,6 +33,7 @@ cef = { version = "=158.1.1", default-features = false }
 directories = "6"
 oxbow-shields = { path = "../shields", default-features = false }
 serde_json = "1"
+url = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

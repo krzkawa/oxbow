@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Shields</title>
+<link rel="stylesheet" href="panel.css">
+<header>
+  <img src="icon.svg" alt="" width="28" height="28">
+  <h1 id="site">Shields</h1>
+</header>
+<label class="switch" id="row">
+  <span><b id="status"></b><small id="hint"></small></span>
+  <input type="checkbox" role="switch" id="on">
+</label>
+<dl id="counts">
+  <div><dt>Blocked on this page</dt><dd id="blocked">0</dd></div>
+  <div><dt>Blocked in total</dt><dd id="total">0</dd></div>
+</dl>
+<script type="module" src="panel.js"></script>
+</html>

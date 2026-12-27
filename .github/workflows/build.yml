@@ -22,6 +22,11 @@ jobs:
       - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
       # CEF's macOS bundler has no release switch.
       - run: bundle-cef-app oxbow -o dist ${{ runner.os != 'macOS' && '--release' || '' }}
+      - if: runner.os == 'Linux'
+        run: |
+          # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node tests/smoke.mjs dist/oxbow
       - run: tar -czf oxbow-${{ matrix.name }}.tar.gz dist
         shell: bash
       - uses: actions/upload-artifact@v4

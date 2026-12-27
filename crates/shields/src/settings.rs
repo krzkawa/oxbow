@@ -8,6 +8,7 @@ const FILE: &str = "shields.json";
 #[serde(default)]
 pub(crate) struct Settings {
     disabled_sites: BTreeSet<String>,
+    pub blocked_total: u64,
 }
 
 impl Settings {

@@ -36,7 +36,26 @@ CEF has no Android version. Android needs its own build of Chromium's source
 with the experimental desktop-Android extension support; `oxbow-shields`
 already type-checks for both Android targets.
 
-## Limits
+## Check a build
 
-- Extensions must be ones current Chromium accepts, so Manifest V3.
-- `OXBOW_PROFILE` sets the profile folder. `--url=` sets the first page.
+`node tests/smoke.mjs <path to oxbow>` starts the browser and tests an
+extension, Shields, the Shields panel and the new tab page. It needs Node 22.
+
+## Extensions
+
+Manifest V3 extensions work. Manifest V2 is switched off inside the ready-made
+Chromium engine, with no setting to turn it back on. The code is still there,
+so `engine/enable-manifest-v2.patch` re-enables it in an engine you build
+yourself. Building CEF needs 100 GB or more of disk, once per system and chip,
+and again for every Chromium update. After that:
+
+```sh
+CEF_PATH=<your engine> OXBOW_TEST_V2=1 node tests/smoke.mjs <path to oxbow>
+```
+
+The Chrome Web Store no longer offers Manifest V2 extensions, so they have to
+be installed from files. A later Chromium may delete the remaining code.
+
+## Settings
+
+`OXBOW_PROFILE` sets the profile folder. `--url=` sets the first page.

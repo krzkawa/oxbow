@@ -3,12 +3,20 @@ use std::sync::Arc;
 use cef::*;
 use oxbow_shields::{Decision, RequestInfo, Shields};
 
+use crate::ui;
+
 wrap_request_context_handler! {
     pub struct ProfileHandler {
         shields: Arc<Shields>,
     }
 
     impl RequestContextHandler {
+        fn on_request_context_initialized(&self, context: Option<&mut RequestContext>) {
+            if let Some(context) = context {
+                ui::register(context, &self.shields);
+            }
+        }
+
         // Reached when no tab owns the request, as with service workers.
         fn resource_request_handler(
             &self,
@@ -17,10 +25,10 @@ wrap_request_context_handler! {
             _request: Option<&mut Request>,
             _is_navigation: i32,
             _is_download: i32,
-            _initiator: Option<&CefString>,
+            initiator: Option<&CefString>,
             _disable_default: Option<&mut i32>,
         ) -> Option<ResourceRequestHandler> {
-            Some(ShieldsFilter::new(self.shields.clone()))
+            Some(ShieldsFilter::new(self.shields.clone(), ui::may_call(initiator)))
         }
     }
 }
@@ -28,6 +36,7 @@ wrap_request_context_handler! {
 wrap_resource_request_handler! {
     pub struct ShieldsFilter {
         shields: Arc<Shields>,
+        may_call_api: bool,
     }
 
     impl ResourceRequestHandler {
@@ -42,6 +51,13 @@ wrap_resource_request_handler! {
                 return ReturnValue::CONTINUE;
             };
             let url = CefString::from(&request.url()).to_string();
+            if ui::is_api(&url) {
+                return if self.may_call_api {
+                    ReturnValue::CONTINUE
+                } else {
+                    ReturnValue::CANCEL
+                };
+            }
             let method = CefString::from(&request.method()).to_string();
             let mut page = page_url(browser);
             if page.is_empty() {

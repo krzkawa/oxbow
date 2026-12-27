@@ -6,6 +6,7 @@ mod client;
 #[cfg(target_os = "macos")]
 mod mac;
 mod requests;
+mod ui;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -47,11 +48,19 @@ pub fn run(args: impl FnOnce() -> args::Args, sandbox: *mut u8) -> i32 {
 
     let profile = profile_dir();
     let shields = Arc::new(Shields::open(profile.join("Shields")));
-    let mut app = app::OxbowApp::new(shields.clone());
+    let default_profile = profile.join("Default");
+    if let Err(e) = ui::write_first_preferences(&default_profile) {
+        eprintln!("oxbow: starting settings not written: {e}");
+    }
+    let ui_dir = ui::install(&profile)
+        .expect("profile folder is writable")
+        .to_string_lossy()
+        .into_owned();
+    let mut app = app::OxbowApp::new(shields.clone(), ui_dir);
     let settings = Settings {
         no_sandbox: i32::from(!cfg!(feature = "sandbox")),
         root_cache_path: CefString::from(profile.to_string_lossy().as_ref()),
-        cache_path: CefString::from(profile.join("Default").to_string_lossy().as_ref()),
+        cache_path: CefString::from(default_profile.to_string_lossy().as_ref()),
         ..Default::default()
     };
     if initialize(Some(main_args), Some(&settings), Some(&mut app), sandbox) != 1 {
@@ -60,9 +69,12 @@ pub fn run(args: impl FnOnce() -> args::Args, sandbox: *mut u8) -> i32 {
     }
 
     #[cfg(feature = "download")]
-    refresh_lists(shields);
+    refresh_lists(shields.clone());
 
     run_message_loop();
+    if let Err(e) = shields.save() {
+        eprintln!("oxbow: Shields total not saved: {e}");
+    }
     shutdown();
     0
 }

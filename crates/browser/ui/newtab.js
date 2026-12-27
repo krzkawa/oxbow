@@ -1,0 +1,31 @@
+import { state } from "./shields.js";
+
+const clock = document.getElementById("clock");
+const tick = () =>
+  (clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+tick();
+setInterval(tick, 1000);
+
+document.getElementById("search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = new FormData(event.target).get("q").trim();
+  // Uses whichever search engine is chosen in settings.
+  if (text) chrome.search.query({ text, disposition: "CURRENT_TAB" });
+});
+
+const icon = (url) =>
+  chrome.runtime.getURL(`/_favicon/?size=64&pageUrl=${encodeURIComponent(url)}`);
+
+for (const { url, title } of (await chrome.topSites.get()).slice(0, 8)) {
+  const link = document.createElement("a");
+  const img = document.createElement("img");
+  const name = document.createElement("span");
+  link.href = url;
+  img.src = icon(url);
+  img.alt = "";
+  name.textContent = title || new URL(url).hostname;
+  link.append(img, name);
+  document.getElementById("sites").append(link);
+}
+
+document.getElementById("total").textContent = (await state()).total.toLocaleString();

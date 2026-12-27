@@ -6,7 +6,10 @@ use std::sync::{
 use cef::*;
 use oxbow_shields::Shields;
 
-use crate::requests::{ShieldsFilter, page_url};
+use crate::{
+    requests::{ShieldsFilter, page_url},
+    ui,
+};
 
 /// Counts open tabs, so the app can quit after the last one.
 #[derive(Default)]
@@ -68,10 +71,10 @@ wrap_request_handler! {
             _request: Option<&mut Request>,
             _is_navigation: i32,
             _is_download: i32,
-            _initiator: Option<&CefString>,
+            initiator: Option<&CefString>,
             _disable_default: Option<&mut i32>,
         ) -> Option<ResourceRequestHandler> {
-            Some(ShieldsFilter::new(self.shields.clone()))
+            Some(ShieldsFilter::new(self.shields.clone(), ui::may_call(initiator)))
         }
     }
 }

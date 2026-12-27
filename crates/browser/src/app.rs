@@ -6,16 +6,37 @@ use oxbow_shields::Shields;
 use crate::{
     client::{OxbowClient, Windows},
     requests::ProfileHandler,
+    ui,
 };
 
 const HOME: &str = "chrome://newtab/";
+const ACCENT: u32 = 0xff0f_766e;
 
 wrap_app! {
     pub struct OxbowApp {
         shields: Arc<Shields>,
+        ui_dir: String,
     }
 
     impl App {
+        fn on_before_command_line_processing(
+            &self,
+            process_type: Option<&CefString>,
+            command_line: Option<&mut CommandLine>,
+        ) {
+            let is_browser = process_type.is_none_or(|t| t.to_string().is_empty());
+            let Some(command_line) = command_line.filter(|_| is_browser) else {
+                return;
+            };
+            let switch = CefString::from("load-extension");
+            let asked = CefString::from(&command_line.switch_value(Some(&switch))).to_string();
+            let all = [self.ui_dir.as_str(), &asked].join(",");
+            command_line.append_switch_with_value(
+                Some(&switch),
+                Some(&CefString::from(all.trim_end_matches(','))),
+            );
+        }
+
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
             let client = OxbowClient::new(self.shields.clone(), Arc::new(Windows::default()));
             Some(ProcessHandler::new(self.shields.clone(), client))
@@ -31,6 +52,13 @@ wrap_browser_process_handler! {
 
     impl BrowserProcessHandler {
         fn on_context_initialized(&self) {
+            if let Some(context) = request_context_get_global_context() {
+                ui::register(&context, &self.shields);
+                // Only once, so a theme chosen in settings stays.
+                if self.shields.is_first_run() {
+                    context.set_chrome_color_scheme(ColorVariant::TONAL_SPOT, ACCENT);
+                }
+            }
             let url = command_line_get_global()
                 .map(|c| CefString::from(&c.switch_value(Some(&CefString::from("url")))).to_string())
                 .filter(|u| !u.is_empty())

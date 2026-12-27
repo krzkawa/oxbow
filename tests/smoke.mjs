@@ -1,0 +1,165 @@
+// Starts the built browser and checks extensions and Shields in a real page.
+// Usage: node tests/smoke.mjs <path to oxbow> [screenshot folder]
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const exe = resolve(process.argv[2]);
+const shots = process.argv[3];
+const here = import.meta.dirname;
+const seen = [];
+
+const server = createServer((req, res) => {
+  seen.push({ url: req.url, gpc: req.headers["sec-gpc"] });
+  res.setHeader("content-type", "text/html");
+  res.end("<!doctype html><title>Smoke</title><h1>Smoke test</h1>");
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const page = `http://127.0.0.1:${server.address().port}/`;
+
+const profile = mkdtempSync(join(tmpdir(), "oxbow-"));
+const extensions = ["extension", "extension-v2"].map((d) => join(here, d));
+const browser = spawn(
+  exe,
+  [
+    ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
+    "--no-proxy-server",
+    "--remote-debugging-port=9333",
+    "--host-resolver-rules=MAP cdn.taboola.com 127.0.0.1",
+    `--load-extension=${extensions}`,
+    `--url=${page}?id=7&fbclid=abc`,
+  ],
+  {
+    cwd: dirname(exe),
+    env: { ...process.env, OXBOW_PROFILE: profile, LD_LIBRARY_PATH: dirname(exe) },
+    stdio: ["ignore", "ignore", process.env.DEBUG ? "inherit" : "ignore"],
+  },
+);
+
+async function until(what, get, ms = 20000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
+    const value = await Promise.resolve().then(get).catch(() => {});
+    if (value) return value;
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+const targets = async () => (await fetch("http://127.0.0.1:9333/json")).json();
+
+async function attach(target) {
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
+  let id = 0;
+  const send = (method, params = {}) =>
+    new Promise((ok) => {
+      const mine = ++id;
+      const on = ({ data }) => {
+        const msg = JSON.parse(data);
+        if (msg.id !== mine) return;
+        ws.removeEventListener("message", on);
+        ok(msg.result);
+      };
+      ws.addEventListener("message", on);
+      ws.send(JSON.stringify({ id: mine, method, params }));
+    });
+  const evaluate = async (expression) =>
+    (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }))
+      .result.value;
+  const shot = async (name) => {
+    if (!shots) return;
+    const { data } = await send("Page.captureScreenshot");
+    writeFileSync(join(shots, `${name}.png`), Buffer.from(data, "base64"));
+  };
+  return { send, evaluate, shot };
+}
+
+const results = [];
+const check = (name, ok, detail = "") => results.push({ name, ok: Boolean(ok), detail });
+
+try {
+  const target = await until("the page", async () =>
+    (await targets()).find((t) => t.type === "page" && t.url.startsWith(page)),
+  );
+  const tab = await attach(target);
+  const data = (key) => tab.evaluate(`document.documentElement.dataset.${key}`);
+
+  await until("the page request", () => seen.some((r) => r.url.startsWith("/?id=7")));
+  check("tracking parameter removed", seen.some((r) => r.url === "/?id=7"));
+  check("tracking parameter never sent", !seen.some((r) => r.url.includes("fbclid")));
+  check("Global Privacy Control sent", seen.find((r) => r.url === "/?id=7")?.gpc === "1");
+
+  const v3 = await until("V3 extension", () => data("extension")).catch((e) => e.message);
+  check("Manifest V3 extension works", v3 === "ok", v3);
+  // Needs an engine built with engine/enable-manifest-v2.patch.
+  const v2 =
+    process.env.OXBOW_TEST_V2 &&
+    (await until("V2 extension", () => data("extensionV2"), 5000).catch((e) => e.message));
+  if (v2) check("Manifest V2 extension works", v2 === "ok", v2);
+
+  // Not a name on Chromium's HTTPS-only list, which would never reach this server.
+  // The tracker's name points at this server, so only Shields can stop the request.
+  const blocked = await tab.evaluate(
+    `new Promise((r) => {
+      const s = document.createElement("script");
+      s.src = "http://cdn.taboola.com:${server.address().port}/tracker.js";
+      s.onload = () => r("loaded");
+      s.onerror = () => r("error");
+      document.head.append(s);
+    })`,
+  );
+  check("tracker blocked", blocked === "error" && !seen.some((r) => r.url === "/tracker.js"), blocked);
+  await tab.shot("page");
+
+  const reach = await tab.evaluate(
+    `fetch("https://shields.oxbow.internal/disable?url=x",{method:"POST",mode:"no-cors"}).then(()=>"reached",()=>"refused")`,
+  );
+  check("websites can't control Shields", reach === "refused", reach);
+
+  const ui = "chrome-extension://odecjekdllhfpeciklnjefnjfolbifem";
+  const visit = async (url, name) => {
+    const made = await (await fetch(`http://127.0.0.1:9333/json/new?${url}`, { method: "PUT" })).json();
+    const view = await attach(made);
+    const read = () => view.evaluate(`document.getElementById("total")?.textContent`);
+    // The page shows 0 until Shields has answered.
+    const total = await until(name, async () => Number(await read()) >= 1 && read(), 5000).catch(read);
+    await view.shot(name);
+    return { view, total };
+  };
+  const worker = await attach((await targets()).find((t) => t.url === `${ui}/badge.js`));
+  await worker.evaluate("chrome.action.openPopup()");
+  const popup = await attach(
+    await until("the Shields popup", async () =>
+      (await targets()).find((t) => t.url === `${ui}/panel.html`),
+    ),
+  );
+  const blockedHere = () => popup.evaluate(`document.getElementById("blocked").textContent`);
+  await until("the popup's count", async () => (await blockedHere()) === "1", 5000).catch(() => {});
+  check("Shields popup counts this page", (await blockedHere()) === "1");
+  await popup.shot("popup");
+  await sleep(1500);
+  await popup.evaluate(`document.getElementById("on").click()`);
+  await until("the tracker with Shields off", async () => {
+    await tab.evaluate(
+      `document.head.append(Object.assign(document.createElement("script"),{src:"http://cdn.taboola.com:${server.address().port}/off.js"}))`,
+    );
+    return seen.some((r) => r.url === "/off.js");
+  }, 8000).catch(() => {});
+  check("switching Shields off lets the page load it", seen.some((r) => r.url === "/off.js"));
+
+  const newtab = await visit("chrome://newtab/", "newtab");
+  check("new tab page shows the blocked total", Number(newtab.total) >= 1, newtab.total);
+  const panel = await visit(`${ui}/panel.html`, "panel");
+  check("Shields panel shows the blocked total", Number(panel.total) >= 1, panel.total);
+} catch (e) {
+  check("run finished", false, e.message);
+} finally {
+  browser.kill();
+  server.close();
+}
+
+if (process.env.DEBUG) console.log(seen);
+for (const r of results) console.log(`${r.ok ? "ok  " : "FAIL"} ${r.name}${r.ok ? "" : `: ${r.detail}`}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);
