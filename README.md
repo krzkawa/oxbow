@@ -30,7 +30,7 @@ cargo test -p oxbow-shields
 
 | | x64 | arm64 |
 |-|-|-|
-| Windows, macOS, Linux | targeted | targeted |
+| Windows, macOS, Linux | built and checked | built and checked |
 | Android | not started | not started |
 
 CEF has no Android version. Android needs its own build of Chromium's source
