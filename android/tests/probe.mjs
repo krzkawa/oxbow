@@ -20,6 +20,8 @@ const tap = (text) => {
 const targets = async (n) => console.log(n, JSON.stringify((await (await fetch("http://127.0.0.1:9222/json")).json()).map((t) => [t.type, t.url, t.title])));
 adb("root"); await sleep(3000); adb("wait-for-device");
 adb("install", "-r", "-g", apk);
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1");
+adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher");
 adb("forward", "tcp:9222", "localabstract:chrome_devtools_remote");
 const start = async (flags) => {
   adb("shell", "am", "force-stop", app);
@@ -28,12 +30,12 @@ const start = async (flags) => {
   await sleep(20000);
 };
 const step = async (name, f) => { try { await f(); } catch (e) { console.log("ERR", name, e.message); } };
-await step("plain", async () => { await start(""); shot("a-first-start"); await start(""); shot("b-second-start"); });
 adb("push", "android/tests/newtab-probe", "/data/local/tmp/newtab"); adb("shell", "chmod -R a+rX /data/local/tmp/newtab");
-const on = "--load-extension=/data/local/tmp/newtab --enable-features=ChromeNativeUrlOverriding --disable-features=DisableLoadExtensionCommandLineSwitch,Glic";
+const on = "--load-extension=/data/local/tmp/newtab --enable-features=ChromeNativeUrlOverriding,AndroidBottomBar --disable-features=DisableLoadExtensionCommandLineSwitch,Glic";
 await step("newtab", async () => {
   await start(on); shot("c-override-first"); await targets("first");
   await start(on); shot("d-override-second"); await targets("second");
+  console.log(adb("shell", "cat", `/data/data/${app}/shared_prefs/${app}_preferences.xml`).split("\n").filter((l) => /OVERRID|BottomBar/i.test(l)).join("\n"));
   tap("New tab"); await sleep(5000); shot("e-new-tab"); await targets("new tab");
   tap("Search the web"); await sleep(1500); adb("shell", "input", "text", "oxbow"); await sleep(500); shot("f-typing"); adb("shell", "input", "keyevent", "66"); await sleep(5000); shot("g-search"); await targets("search");
   tap("New tab"); await sleep(4000); tap("Bookmarks"); await sleep(3000); shot("h-bookmarks"); await targets("bookmarks");

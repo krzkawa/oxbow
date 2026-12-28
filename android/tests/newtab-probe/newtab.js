@@ -34,6 +34,12 @@ for (const { url, title } of (await chrome.topSites.get()).slice(0, 6)) {
 }
 
 // Answered inside the browser, by chrome/browser/oxbow/shields.cc.
-const { total, session } = await (await fetch("https://shields.oxbow.internal/state")).json();
-document.getElementById("total").textContent = total.toLocaleString();
-document.getElementById("session").textContent = session.toLocaleString();
+async function count() {
+  const { total, session } = await (await fetch("https://shields.oxbow.internal/state")).json();
+  document.getElementById("total").textContent = total.toLocaleString();
+  document.getElementById("session").textContent = session.toLocaleString();
+}
+count();
+// Right after a start, Shields may still be opening.
+setTimeout(count, 2000);
+document.addEventListener("visibilitychange", () => document.hidden || count());
