@@ -21,7 +21,7 @@ index 96dff19..23bf56b 100644
  BASE_FEATURE(kClampAutomotiveScaling, base::FEATURE_ENABLED_BY_DEFAULT);
  BASE_FEATURE(kClankGlicContextMenu, base::FEATURE_DISABLED_BY_DEFAULT);
 diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
-index e3f7d49..b1a0973 100644
+index e3f7d49..09cc01a 100644
 --- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 +++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
 @@ -1036,7 +1036,7 @@ public abstract class ChromeFeatureList {
@@ -33,6 +33,15 @@ index e3f7d49..b1a0973 100644
      public static final CachedFlag sAndroidDesktopWebUiDownloads =
              newCachedFlag(ANDROID_DESKTOP_WEB_UI_DOWNLOADS, /* defaultValue= */ false);
      public static final CachedFlag sAndroidDesktopWebUiHistory =
+@@ -1347,7 +1347,7 @@ public abstract class ChromeFeatureList {
+                     /* defaultValue= */ false,
+                     /* defaultValueInTests= */ true);
+     public static final CachedFlag sGlic =
+-            newCachedFlag(GLIC, true, /* defaultValueInTests= */ true);
++            newCachedFlag(GLIC, false, /* defaultValueInTests= */ true);
+     public static final CachedFlag sGlicAndroidTablet = newCachedFlag(GLIC_ANDROID_TABLET, false);
+     public static final CachedFlag sGlicBackgroundActuation =
+             newCachedFlag(GLIC_BACKGROUND_ACTUATION, true);
 diff --git a/chrome/browser/ui/extensions/settings_overridden_params_providers.cc b/chrome/browser/ui/extensions/settings_overridden_params_providers.cc
 index 0bf8e52..032c067 100644
 --- a/chrome/browser/ui/extensions/settings_overridden_params_providers.cc

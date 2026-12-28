@@ -125,6 +125,7 @@ try {
     }
     // Once from a link on a page, once as if from another app.
     open(`${page}link`);
+    await until("the link", () => onPage("!!document.querySelector('a')", "/link"));
     await onPage("document.querySelector('a').click()", "/link");
     const ready = () => until("the install page", () => onPage("document.getElementById('about')?.hidden === false", "install.html")).catch(async (e) => {
       shot("install-failed");
@@ -155,8 +156,8 @@ try {
       await tap("Shields");
       const [panel] = await until("the panel", () => find("Shields is up"));
       shot("shields");
-      assert.match(panel, /blocked: [1-9]/);
       adb("shell", "input", "keyevent", "BACK");
+      assert.match(panel, /blocked: [1-9]/);
     });
     await check("the new tab page opens, counts and searches", async () => {
       await tap("New tab");
@@ -168,6 +169,7 @@ try {
     });
     await check("the first tab after a new start is Oxbow's, with the bottom bar", async () => {
       adb("shell", "pm", "clear", app);
+      adb("shell", "pm", "grant", app, "android.permission.POST_NOTIFICATIONS");
       for (const name of ["first-start", "second-start"]) {
         adb("shell", "am", "force-stop", app);
         adb("shell", "am", "start", "-n", `${app}/com.google.android.apps.chrome.Main`, "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER");
