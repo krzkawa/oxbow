@@ -1,0 +1,72 @@
+diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
+index 96dff19..23bf56b 100644
+--- a/chrome/browser/flags/android/chrome_feature_list.cc
++++ b/chrome/browser/flags/android/chrome_feature_list.cc
+@@ -718,7 +718,7 @@ BASE_FEATURE(kAndroidAutofillPrefObserver, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidBeforeUnloadSupport, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidBookmarkBarDragDrop, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidBookmarkBarUiController, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kAndroidBottomBar, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kAndroidBottomBar, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kAndroidBricksNativePage, base::FEATURE_DISABLED_BY_DEFAULT);
+ // When enabled, the "Close all tabs" action in the tab switcher (GTS/Hub) leaves
+ // pinned tabs open, and the confirmation dialog offers an opt-in checkbox to close
+@@ -837,7 +837,7 @@ BASE_FEATURE(kCacheIsGoogleSigned, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kCacheIsMultiInstanceApi31Enabled, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kCctTabResumption, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kChangeUnfocusedPriority, base::FEATURE_DISABLED_BY_DEFAULT);
+-BASE_FEATURE(kChromeNativeUrlOverriding, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kChromeNativeUrlOverriding, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kChromeSurveyNextAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kClampAutomotiveScaling, base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kClankGlicContextMenu, base::FEATURE_DISABLED_BY_DEFAULT);
+diff --git a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+index e3f7d49..b1a0973 100644
+--- a/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
++++ b/chrome/browser/flags/android/java/src/org/chromium/chrome/browser/flags/ChromeFeatureList.java
+@@ -1036,7 +1036,7 @@ public abstract class ChromeFeatureList {
+     public static final CachedFlag sAndroidAutoProjected =
+             newCachedFlag(ANDROID_AUTO_PROJECTED, false);
+     public static final CachedFlag sAndroidBottomBar =
+-            newCachedFlag(ANDROID_BOTTOM_BAR, false, /* defaultValueInTests= */ true);
++            newCachedFlag(ANDROID_BOTTOM_BAR, true, /* defaultValueInTests= */ true);
+     public static final CachedFlag sAndroidDesktopWebUiDownloads =
+             newCachedFlag(ANDROID_DESKTOP_WEB_UI_DOWNLOADS, /* defaultValue= */ false);
+     public static final CachedFlag sAndroidDesktopWebUiHistory =
+diff --git a/chrome/browser/ui/extensions/settings_overridden_params_providers.cc b/chrome/browser/ui/extensions/settings_overridden_params_providers.cc
+index 0bf8e52..032c067 100644
+--- a/chrome/browser/ui/extensions/settings_overridden_params_providers.cc
++++ b/chrome/browser/ui/extensions/settings_overridden_params_providers.cc
+@@ -54,6 +54,7 @@
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_features.h"
+ #include "extensions/common/extension_set.h"
++#include "extensions/common/oxbow_constants.h"
+ #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "url/gurl.h"
+@@ -320,7 +321,9 @@ std::optional<ExtensionSettingsOverriddenDialog::Params> GetNtpOverriddenParams(
+   const GURL& ntp_url = chrome::ChromeUINewTabURLAsGURL();
+   const extensions::Extension* extension =
+       ExtensionUrlOverrides::GetExtensionControllingURL(ntp_url, profile);
+-  if (!extension) {
++  // Oxbow's own page is the normal one, so there is nothing to warn about.
++  if (!extension ||
++      extension->id() == extension_misc::kOxbowNewTabExtensionId) {
+     return std::nullopt;
+   }
+ 
+diff --git a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/ExtensionsUrlOverrideRegistry.java b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/ExtensionsUrlOverrideRegistry.java
+index aea481e..2ca2d05 100644
+--- a/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/ExtensionsUrlOverrideRegistry.java
++++ b/chrome/browser/url_constants/android/java/src/org/chromium/chrome/browser/url_constants/ExtensionsUrlOverrideRegistry.java
+@@ -24,7 +24,8 @@ public class ExtensionsUrlOverrideRegistry {
+ 
+     /** Returns true if an extension has overridden the NTP page. */
+     public static boolean getNtpOverrideEnabled() {
+-        return getPrefs().readBoolean(buildKey(EXTENSIONS_NTP_URL_OVERRIDE_ENABLED), false);
++        // Oxbow's new tab page is an extension, so there is one from the first start.
++        return getPrefs().readBoolean(buildKey(EXTENSIONS_NTP_URL_OVERRIDE_ENABLED), true);
+     }
+ 
+     /** Returns true if extensions can override pages in incognito mode for incognito mode. */

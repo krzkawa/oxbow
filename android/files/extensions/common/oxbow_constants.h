@@ -12,6 +12,10 @@ namespace extension_misc {
 inline constexpr char kOxbowUserscriptsExtensionId[] =
     "lkekemibpjpclhddhfdcfcjbldceipli";
 
+// The new tab page.
+inline constexpr char kOxbowNewTabExtensionId[] =
+    "ebbnmegkcdhkmfmbpkhdfdmjibhechch";
+
 }  // namespace extension_misc
 
 #endif  // EXTENSIONS_COMMON_OXBOW_CONSTANTS_H_

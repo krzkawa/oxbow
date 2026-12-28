@@ -14,3 +14,4 @@ treat_warnings_as_errors = false
 use_remoteexec = false
 use_siso = false
 chrome_pgo_phase = 0
+disable_fieldtrial_testing_config = true  # leaves out features Chromium is only trying out

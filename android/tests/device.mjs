@@ -67,10 +67,23 @@ const open = (url) => adb("shell", "am", "start", "-n", `${app}/com.google.andro
 const tab = (part) => until(`a tab with ${part}`, async () => (await targets()).find((t) => t.type === "page" && t.url.includes(part)));
 const onPage = (expression, part = page) => tab(part).then((t) => run(t, expression));
 
+// Finds something on the screen by its text or its description for screen readers.
+const find = (text) => {
+  adb("shell", "uiautomator", "dump", "/sdcard/ui.xml");
+  const xml = adb("shell", "cat", "/sdcard/ui.xml");
+  return new RegExp(`<node[^>]*(?:text|content-desc)="${text}[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`).exec(xml);
+};
+const tap = async (text) => {
+  const [, x1, y1, x2, y2] = await until(`"${text}" on the screen`, () => find(text));
+  adb("shell", "input", "tap", String((+x1 + +x2) / 2), String((+y1 + +y2) / 2));
+};
+
 adb("root");
 await sleep(3000);
 adb("wait-for-device");
 adb("install", "-r", "-g", apk);
+// The emulator's own apps are slow to start, and their error boxes would cover the browser.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1");
 const extensions = { extension: join(repo, "tests/extension") };
 if (plain) extensions.userscripts = join(repo, "android/files/chrome/browser/resources/oxbow_userscripts");
 else extensions["extension-v2"] = join(repo, "tests/extension-v2");
@@ -139,16 +152,30 @@ try {
       assert.equal(await onPage("fetch('/own.txt').then((r) => r.status)", "/with-script"), 200);
     });
     await check("the Shields button opens its panel", async () => {
-      const find = (text) => {
-        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml");
-        const xml = adb("shell", "cat", "/sdcard/ui.xml");
-        return new RegExp(`<node[^>]*(?:text|content-desc)="${text}[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]`).exec(xml);
-      };
-      const [, x1, y1, x2, y2] = await until("the button", () => find("Shields"));
-      adb("shell", "input", "tap", String((+x1 + +x2) / 2), String((+y1 + +y2) / 2));
+      await tap("Shields");
       const [panel] = await until("the panel", () => find("Shields is up"));
       shot("shields");
       assert.match(panel, /blocked: [1-9]/);
+      adb("shell", "input", "keyevent", "BACK");
+    });
+    await check("the new tab page opens, counts and searches", async () => {
+      await tap("New tab");
+      await until("the count", () => onPage("+document.getElementById('total').textContent > 0", "chrome://newtab"));
+      await sleep(3000);
+      shot("newtab");
+      await onPage("document.forms.search.q.value = 'oxbow'; document.forms.search.requestSubmit()", "chrome://newtab");
+      await tab("q=oxbow");
+    });
+    await check("the first tab after a new start is Oxbow's, with the bottom bar", async () => {
+      adb("shell", "pm", "clear", app);
+      for (const name of ["first-start", "second-start"]) {
+        adb("shell", "am", "force-stop", app);
+        adb("shell", "am", "start", "-n", `${app}/com.google.android.apps.chrome.Main`, "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER");
+        await sleep(15000);
+        shot(name);
+        await tab("chrome://newtab");
+        assert.ok(find("New tab"), "no bottom bar");
+      }
     });
   }
 } finally {

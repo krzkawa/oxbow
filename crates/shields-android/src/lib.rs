@@ -42,12 +42,39 @@ pub unsafe extern "C" fn oxbow_shields_blocks(
     // Blocked requests are counted per site here, so opening a page has to
     // clear the count of its site.
     let url = if kind == "document" { page_url } else { url };
-    shields.decide(RequestInfo {
+    let block = shields.decide(RequestInfo {
         url,
         page_url,
         kind,
         method,
-    }) == Decision::Block
+    }) == Decision::Block;
+    // Android ends apps without telling them, so the total is saved on the way.
+    if block && shields.blocked_total().is_multiple_of(20) {
+        save();
+    }
+    block
+}
+
+/// How many requests Shields has stopped, ever and since the browser started.
+///
+/// # Safety
+/// Both arguments must point to a writable number.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn oxbow_shields_counts(total: *mut u64, session: *mut u64) {
+    let Some(shields) = SHIELDS.get() else {
+        return;
+    };
+    // SAFETY: the caller promises writable numbers.
+    unsafe {
+        *total = shields.blocked_total();
+        *session = shields.blocked_this_session();
+    }
+    save();
+}
+
+/// Writes the total to disk without holding up the caller.
+fn save() {
+    std::thread::spawn(|| SHIELDS.get().map(Shields::save));
 }
 
 macro_rules! export {
