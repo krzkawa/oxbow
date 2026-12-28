@@ -31,6 +31,7 @@ jobs:
       - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
       - name: Package and test
         run: |
+          cargo run --release -p oxbow-rename -- "$CEF_PATH"
           LD_LIBRARY_PATH=$CEF_PATH bundle-cef-app oxbow -o dist --release
           # Fails if the stock engine was packed instead of ours.
           cmp dist/libcef.so "$CEF_PATH/libcef.so"
