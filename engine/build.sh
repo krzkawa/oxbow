@@ -13,9 +13,7 @@ work=$(cd "$2" && pwd)
 here=$(cd "$(dirname "$0")" && pwd)
 [[ $arch == x64 || $arch == arm64 ]] || { echo "unknown chip: $arch" >&2; exit 1; }
 
-# The engine that cef-rs 158.1.1 is written for.
-branch=8127
-checkout=8900448
+. "$here/engine.env"
 
 export GN_DEFINES="is_official_build=true"
 curl -fsSL -o "$work/automate-git.py" \
@@ -45,4 +43,4 @@ done
 
 automate --no-update --no-debug-build --force-build --force-distrib \
   --minimal-distrib-only --no-distrib-docs
-ls -d "$src"/cef/binary_distrib/*_minimal
+"$here/pack.sh" "$src"/cef/binary_distrib/*_minimal "$work/engine"

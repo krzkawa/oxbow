@@ -1,0 +1,43 @@
+# Builds Oxbow's own engine for Linux x64 on GitHub's free machines, then
+# Oxbow on top of it. Runs only on the engine branch, because it takes hours.
+name: engine
+on:
+  push:
+    branches: [engine]
+    paths: ['engine/**', '.github/workflows/engine.yml', '.github/workflows/engine-stage.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: engine
+jobs:
+  s1: { uses: ./.github/workflows/engine-stage.yml, with: { stage: 1 } }
+  s2: { needs: s1, uses: ./.github/workflows/engine-stage.yml, with: { stage: 2 } }
+  s3: { needs: s2, uses: ./.github/workflows/engine-stage.yml, with: { stage: 3 } }
+  s4: { needs: s3, uses: ./.github/workflows/engine-stage.yml, with: { stage: 4 } }
+  s5: { needs: s4, uses: ./.github/workflows/engine-stage.yml, with: { stage: 5 } }
+  test:
+    needs: s5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CEF_PATH: ${{ github.workspace }}/engine-built/engine
+      OXBOW_TEST_V2: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: engine-linux-x64, path: engine-built }
+      - run: tar -C engine-built -I zstd -xf engine-built/engine.tar.zst
+      - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
+      - name: Package and test
+        run: |
+          LD_LIBRARY_PATH=$CEF_PATH bundle-cef-app oxbow -o dist --release
+          # Fails if the stock engine was packed instead of ours.
+          cmp dist/libcef.so "$CEF_PATH/libcef.so"
+          strip dist/oxbow
+          # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node tests/smoke.mjs dist/oxbow
+      - run: tar -czf oxbow-linux-x64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with: { name: oxbow-linux-x64, path: oxbow-linux-x64.tar.gz }
