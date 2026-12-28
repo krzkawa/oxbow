@@ -51,12 +51,26 @@ for (let i = 2; i < 6 && !nodes().some((n) => n.text.startsWith("Shields")); i++
 }
 tap("Customize and control");
 await look("10-menu");
+adb("shell", "input", "swipe", "700", "1800", "700", "800", "300");
+await look("11-menu-more", 1500);
 tap("Settings");
-await look("11-settings");
-adb("shell", "input", "swipe", "500", "1800", "500", "500", "300");
-await look("12-settings-more", 2000);
+for (const n of [12, 13, 14]) {
+  await look(`${n}-settings`, 3000);
+  if (n < 14) adb("shell", "input", "swipe", "500", "1800", "500", "500", "300");
+}
+tap("About");
+await look("15-about", 3000);
+back();
+await sleep(1000);
 back();
 await sleep(1500);
+tap("Bookmarks");
+await look("16-bookmarks", 3000);
+back();
+start("-a", "android.intent.action.VIEW", "-d", "chrome://version");
+await look("17-version", 5000);
+start("-a", "android.intent.action.VIEW", "-d", "chrome://extensions");
+await look("18-extensions-page", 5000);
 start("-a", "android.intent.action.VIEW", "-d", "https://en.wikipedia.org/wiki/Oxbow_lake");
 await look("20-page", 12000);
 tap("Shields");

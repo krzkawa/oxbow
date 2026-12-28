@@ -154,10 +154,18 @@ try {
     });
     await check("the Shields button opens its panel", async () => {
       await tap("Shields");
-      const [panel] = await until("the panel", () => find("Shields is up"));
+      await until("the panel", () => find("Shields is up"));
+      const blocked = find('[1-9][0-9]*"');
       shot("shields");
       adb("shell", "input", "keyevent", "BACK");
-      assert.match(panel, /blocked: [1-9]/);
+      assert.ok(blocked, "no count in the panel");
+    });
+    await check("the bottom bar opens the bookmarks", async () => {
+      await tap("Bookmarks");
+      await until("the bookmarks", () => /BookmarkActivity/.test(adb("shell", "dumpsys", "activity", "activities").split("\n").find((l) => /ResumedActivity/.test(l))));
+      await sleep(2000);
+      shot("bookmarks");
+      adb("shell", "input", "keyevent", "BACK");
     });
     await check("the new tab page opens, counts and searches", async () => {
       await tap("New tab");

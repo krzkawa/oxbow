@@ -1,0 +1,122 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java
+index 91b71ae..32e7870 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/MoreToolsItemBuilder.java
+@@ -208,9 +208,8 @@ public class MoreToolsItemBuilder {
+      * @param currentTab The current tab.
+      */
+     public boolean shouldShowNtpCustomizations(@Nullable Tab currentTab) {
+-        return !isIncognitoShowing()
+-                && currentTab != null
+-                && UrlUtilities.isNtpUrl(currentTab.getUrl());
++        // Chromium's customization doesn't change Oxbow's new tab page.
++        return false;
+     }
+ 
+     /** Builds the "NTP customization" menu item. */
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
+index 98ce768..38d0ab1 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedRootUiCoordinator.java
+@@ -52,7 +52,6 @@ import org.chromium.base.supplier.OneshotSupplierImpl;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+ import org.chromium.base.supplier.SupplierUtils;
+-import org.chromium.base.version_info.VersionInfo;
+ import org.chromium.build.BuildConfig;
+ import org.chromium.build.annotations.EnsuresNonNull;
+ import org.chromium.build.annotations.NullMarked;
+@@ -3192,9 +3191,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+                 new NotificationPermissionController(
+                         mWindowAndroid, rationaleUIDelegateSupplier, profile);
+         NotificationPermissionController.attach(mWindowAndroid, mNotificationPermissionController);
+-        if (mNotificationPermissionController.requestPermissionIfNeeded(/* contextual= */ false)) {
+-            return true;
+-        }
+ 
+         assert mAdvancedProtectionCoordinator != null;
+         if (mAdvancedProtectionCoordinator.showMessageOnStartupIfNeeded()) {
+@@ -3262,14 +3258,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
+             UserEducationUtils.recordOptionalPromoType(OptionalPromoType.BOTTOM_BAR_PROMO);
+             return true;
+         }
+-        if (FullscreenSigninPromoLauncher.launchPromoIfNeeded(
+-                mActivity,
+-                profile,
+-                SigninAndHistorySyncActivityLauncherImpl.get(),
+-                VersionInfo.getProductMajorVersion())) {
+-            UserEducationUtils.recordOptionalPromoType(OptionalPromoType.FULLSCREEN_SIGNIN_PROMO);
+-            return true;
+-        }
+         if (DefaultBrowserPromoUtils.getInstance()
+                 .prepareLaunchPromoIfNeeded(
+                         mActivity,
+diff --git a/chrome/browser/first_run/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunStatus.java b/chrome/browser/first_run/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunStatus.java
+index c5c7d99..820febc 100644
+--- a/chrome/browser/first_run/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunStatus.java
++++ b/chrome/browser/first_run/android/java/src/org/chromium/chrome/browser/firstrun/FirstRunStatus.java
+@@ -55,8 +55,9 @@ public class FirstRunStatus {
+      * includes ToS and Sign In pages if necessary.
+      */
+     public static boolean getFirstRunFlowComplete() {
++        // Oxbow opens straight away, without terms or sign-in screens.
+         return ChromeSharedPreferences.getInstance()
+-                .readBoolean(ChromePreferenceKeys.FIRST_RUN_FLOW_COMPLETE, false);
++                .readBoolean(ChromePreferenceKeys.FIRST_RUN_FLOW_COMPLETE, true);
+     }
+ 
+     /**
+diff --git a/chrome/browser/glic/public/android/java/src/org/chromium/chrome/browser/glic/GlicEnabling.java b/chrome/browser/glic/public/android/java/src/org/chromium/chrome/browser/glic/GlicEnabling.java
+index 94c4d24..5d82d12 100644
+--- a/chrome/browser/glic/public/android/java/src/org/chromium/chrome/browser/glic/GlicEnabling.java
++++ b/chrome/browser/glic/public/android/java/src/org/chromium/chrome/browser/glic/GlicEnabling.java
+@@ -18,7 +18,8 @@ import org.chromium.chrome.browser.profiles.Profile;
+ @NullMarked
+ public class GlicEnabling {
+ 
+-    private static @Nullable Boolean sIsEnabledForTesting;
++    // Oxbow has no Gemini, so this answers every question here with no.
++    private static @Nullable Boolean sIsEnabledForTesting = false;
+     private static @Nullable Boolean sShareImageEnabledForTesting;
+ 
+     /**
+diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
+index a355d7f..753c0f9 100644
+--- a/chrome/common/chrome_features.cc
++++ b/chrome/common/chrome_features.cc
+@@ -533,8 +533,7 @@ BASE_FEATURE(kGlicMessageFirstFre, base::FEATURE_DISABLED_BY_DEFAULT);
+ // kill-switch for Glic and can be used in the future to handle unsupported
+ // Chrome versions.
+ BASE_FEATURE(kGlic,
+-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
+-    BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+              base::FEATURE_ENABLED_BY_DEFAULT
+ #else
+              base::FEATURE_DISABLED_BY_DEFAULT
+diff --git a/components/omnibox/common/android/java/src/org/chromium/components/omnibox/OmniboxFeatures.java b/components/omnibox/common/android/java/src/org/chromium/components/omnibox/OmniboxFeatures.java
+index dc2069c..85d8a71 100644
+--- a/components/omnibox/common/android/java/src/org/chromium/components/omnibox/OmniboxFeatures.java
++++ b/components/omnibox/common/android/java/src/org/chromium/components/omnibox/OmniboxFeatures.java
+@@ -165,7 +165,7 @@ public class OmniboxFeatures {
+                     FeatureState.ENABLED_IN_PROD);
+ 
+     private static final CachedFlag sOmniboxMultimodalInput =
+-            newFlag(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT, FeatureState.ENABLED_IN_PROD);
++            newFlag(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT, FeatureState.DISABLED_IN_PROD);
+ 
+     public static final CachedFlag sOmniboxFuseboxPopupVariations =
+             newFlag(
+diff --git a/components/omnibox/common/omnibox_features.cc b/components/omnibox/common/omnibox_features.cc
+index e0f5c3a..edb62ad 100644
+--- a/components/omnibox/common/omnibox_features.cc
++++ b/components/omnibox/common/omnibox_features.cc
+@@ -185,7 +185,7 @@ const base::FeatureParam<bool> kShowRhsAimHint{&kDynamicAimSubmit,
+                                                "Omnibox_ShowRhsAimHint", false};
+ 
+ // When enabled, the multimodal input button is shown in the Omnibox.
+-BASE_FEATURE(kOmniboxMultimodalInput, ENABLED);
++BASE_FEATURE(kOmniboxMultimodalInput, DISABLED);
+ 
+ // Enables popup variations (e.g. accordion menu) for mobile Fusebox.
+ BASE_FEATURE(kOmniboxFuseboxPopupVariations, DISABLED);

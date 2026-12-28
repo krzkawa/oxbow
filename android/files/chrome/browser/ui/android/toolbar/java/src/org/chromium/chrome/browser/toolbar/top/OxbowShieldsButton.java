@@ -9,7 +9,6 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -74,7 +73,7 @@ class OxbowShieldsButton {
             boolean enabled = OxbowShields.isEnabled(site);
 
             Switch toggle = new Switch(context);
-            toggle.setText(url.getHost());
+            toggle.setText(enabled ? "Shields is up" : "Shields is down");
             toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             toggle.setTextColor(SemanticColorUtils.getDefaultTextColor(context));
             toggle.setMinHeight(dp(48));
@@ -86,20 +85,29 @@ class OxbowShieldsButton {
                         tab.reload();
                     });
             panel.addView(toggle);
+            panel.addView(text(url.getHost(), 14, false));
 
-            int blocked = OxbowShields.blockedOn(site);
-            panel.addView(
+            if (enabled) {
+                TextView blocked = text(String.valueOf(OxbowShields.blockedOn(site)), 40, true);
+                blocked.setTextColor(SemanticColorUtils.getDefaultTextColorAccent1(context));
+                blocked.setPadding(0, dp(16), 0, 0);
+                panel.addView(blocked);
+                panel.addView(text("Ads and trackers blocked on this page", 14, true));
+            }
+            TextView hint =
                     text(
                             enabled
-                                    ? "Shields is up. Ads and trackers blocked: " + blocked
-                                    : "Shields is down for this site.",
-                            14,
-                            false));
+                                    ? "If this site looks broken, try turning Shields off."
+                                    : "This site can load ads and trackers.",
+                            13,
+                            false);
+            hint.setPadding(0, dp(16), 0, dp(4));
+            panel.addView(hint);
         }
         popup.showAsDropDown(mButton, 0, 0, Gravity.END);
     }
 
-    private View text(String value, int size, boolean strong) {
+    private TextView text(String value, int size, boolean strong) {
         Context context = mButton.getContext();
         TextView view = new TextView(context);
         view.setText(value);

@@ -1,0 +1,125 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
+index 9097764..46dcb14 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
+@@ -35,7 +35,6 @@ import androidx.annotation.VisibleForTesting;
+ import androidx.appcompat.app.AppCompatActivity;
+ import androidx.appcompat.widget.Toolbar;
+ 
+-import com.google.android.material.color.DynamicColors;
+ 
+ import org.chromium.base.BundleUtils;
+ import org.chromium.base.CommandLine;
+@@ -603,7 +602,8 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+         // Note: this should be called before any calls to `Window#getDecorView`.
+         if (shouldApplyDynamicColors()) {
+             if (!maybeApplyCustomizedColors()) {
+-                DynamicColors.applyToActivityIfAvailable(this);
++                // Oxbow has its own colors, not those of the phone's wallpaper.
++                NtpCustomizationUtils.applyDynamicColorToActivity(this, 0xFF0F766E);
+             }
+         }
+ 
+diff --git a/ui/android/java/res/values/color_palette.xml b/ui/android/java/res/values/color_palette.xml
+index 94017d5..05dc335 100644
+--- a/ui/android/java/res/values/color_palette.xml
++++ b/ui/android/java/res/values/color_palette.xml
+@@ -9,23 +9,23 @@ found in the LICENSE file.
+     <color name="baseline_error_80">#F2B8B5</color>
+     <color name="baseline_error_40">#B3261E</color>
+     <color name="baseline_primary_100">@android:color/white</color>
+-    <color name="baseline_primary_95">#ECF3FE</color>
+-    <color name="baseline_primary_90">#D3E3FD</color>
+-    <color name="baseline_primary_80">#A8C7FA</color>
+-    <color name="baseline_primary_80_alpha_10">#19A8C7FA</color>
+-    <color name="baseline_primary_80_alpha_20">#33A8C7FA</color>
+-    <color name="baseline_primary_70">#7CACF8</color>
+-    <color name="baseline_primary_60">#4C8DF6</color>
+-    <color name="baseline_primary_50">#1B6EF3</color>
+-    <color name="baseline_primary_40">#0B57D0</color>
+-    <color name="baseline_primary_40_alpha_6">#0F0B57D0</color>
+-    <color name="baseline_primary_40_alpha_12">#1F0B57D0</color>
+-    <color name="baseline_primary_40_alpha_24">#3D0B57D0</color>
+-    <color name="baseline_primary_40_alpha_65">#6A0B57D0</color>
+-    <color name="baseline_primary_30">#0842A0</color>
+-    <color name="baseline_primary_20">#062E6F</color>
+-    <color name="baseline_primary_20_alpha_38">#61062E6F</color>
+-    <color name="baseline_primary_10">#041E49</color>
++    <color name="baseline_primary_95">#B9FFF4</color>
++    <color name="baseline_primary_90">#96F3E6</color>
++    <color name="baseline_primary_80">#7AD7CA</color>
++    <color name="baseline_primary_80_alpha_10">#197AD7CA</color>
++    <color name="baseline_primary_80_alpha_20">#337AD7CA</color>
++    <color name="baseline_primary_70">#5EBBAF</color>
++    <color name="baseline_primary_60">#40A094</color>
++    <color name="baseline_primary_50">#16857A</color>
++    <color name="baseline_primary_40">#006A61</color>
++    <color name="baseline_primary_40_alpha_6">#0F006A61</color>
++    <color name="baseline_primary_40_alpha_12">#1F006A61</color>
++    <color name="baseline_primary_40_alpha_24">#3D006A61</color>
++    <color name="baseline_primary_40_alpha_65">#6A006A61</color>
++    <color name="baseline_primary_30">#005049</color>
++    <color name="baseline_primary_20">#003732</color>
++    <color name="baseline_primary_20_alpha_38">#61003732</color>
++    <color name="baseline_primary_10">#00201D</color>
+     <color name="baseline_neutral_100">@android:color/white</color>
+     <color name="baseline_neutral_100_alpha_10">#19FFFFFF</color>
+     <color name="baseline_neutral_100_alpha_16">#29FFFFFF</color>
+@@ -66,17 +66,17 @@ found in the LICENSE file.
+     <color name="baseline_neutral_variant_50">#747775</color>
+     <color name="baseline_neutral_variant_30">#444746</color>
+     <color name="baseline_neutral_variant_30_alpha_20">#33444746</color>
+-    <color name="baseline_secondary_95">#DFF3FF</color>
+-    <color name="baseline_secondary_90">#C2E7FF</color>
+-    <color name="baseline_secondary_80">#7FCFFF</color>
+-    <color name="baseline_secondary_70">#5AB3F0</color>
+-    <color name="baseline_secondary_60">#3998D3</color>
+-    <color name="baseline_secondary_50">#047DB7</color>
+-    <color name="baseline_secondary_40">#00639B</color>
+-    <color name="baseline_secondary_35">#005789</color>
+-    <color name="baseline_secondary_30">#004A77</color>
+-    <color name="baseline_secondary_25">#003F66</color>
+-    <color name="baseline_secondary_20">#003355</color>
++    <color name="baseline_secondary_95">#DAF6F1</color>
++    <color name="baseline_secondary_90">#CCE8E3</color>
++    <color name="baseline_secondary_80">#B1CCC7</color>
++    <color name="baseline_secondary_70">#96B1AC</color>
++    <color name="baseline_secondary_60">#7C9692</color>
++    <color name="baseline_secondary_50">#637C78</color>
++    <color name="baseline_secondary_40">#4A635F</color>
++    <color name="baseline_secondary_35">#3F5753</color>
++    <color name="baseline_secondary_30">#334B47</color>
++    <color name="baseline_secondary_25">#27403C</color>
++    <color name="baseline_secondary_20">#1C3531</color>
+     <color name="baseline_tertiary_90">#C4EED0</color>
+     <color name="baseline_tertiary_80">#6DD58C</color>
+     <color name="baseline_tertiary_40">#146C2E</color>
+@@ -85,21 +85,21 @@ found in the LICENSE file.
+     <color name="baseline_tertiary_10">#072711</color>
+ 
+     <!-- GM3 Baseline colors. See https://crbug.com/1410537. -->
+-    <color name="gm3_baseline_surface_tint_light">#6991D6</color>
+-    <color name="gm3_baseline_surface_tint_dark">#D1E1FF</color>
+-    <color name="gm3_baseline_surface_container_light">#F0F4F9</color>
++    <color name="gm3_baseline_surface_tint_light">#16857A</color>
++    <color name="gm3_baseline_surface_tint_dark">#7AD7CA</color>
++    <color name="gm3_baseline_surface_container_light">#EDF3F1</color>
+     <color name="gm3_baseline_surface_container_dark">#1E1F20</color>
+     <color name="gm3_baseline_surface_light">#FFFFFF</color>
+     <color name="gm3_baseline_surface_dark">#131314</color>
+-    <color name="gm3_baseline_surface_container_low_light">#F8FAFD</color>
++    <color name="gm3_baseline_surface_container_low_light">#F5F9F8</color>
+     <color name="gm3_baseline_surface_container_low_dark">#1B1B1B</color>
+-    <color name="gm3_baseline_surface_container_high_light">#E9EEF6</color>
++    <color name="gm3_baseline_surface_container_high_light">#E6EDEB</color>
+     <color name="gm3_baseline_surface_container_high_dark">#282A2C</color>
+-    <color name="gm3_baseline_surface_container_highest_light">#DDE3EA</color>
++    <color name="gm3_baseline_surface_container_highest_light">#DDE5E3</color>
+     <color name="gm3_baseline_surface_container_highest_dark">#333537</color>
+     <color name="gm3_baseline_surface_bright_light">@color/gm3_baseline_surface_light</color>
+     <color name="gm3_baseline_surface_bright_dark">#37393B</color>
+-    <color name="gm3_baseline_surface_dim_light">#D3DBE5</color>
++    <color name="gm3_baseline_surface_dim_light">#D3DDDA</color>
+     <color name="gm3_baseline_surface_dim_dark">@color/gm3_baseline_surface_dark</color>
+ 
+     <!-- System colors that point to the baseline palette for below Android S.-->

@@ -23,15 +23,79 @@ index 1f3bd38..c23ca35 100644
        secondary_abi_loadable_modules = []
      }
 diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
-index cc1f2a3..f7487ff 100644
+index cc1f2a3..1d9b692 100644
 --- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
 +++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
-@@ -7,7 +7,7 @@ found in the LICENSE file.
+@@ -7,8 +7,8 @@ found in the LICENSE file.
  
  <resources xmlns:android="http://schemas.android.com/apk/res/android">
      <!-- The application name displayed to the user. -->
 -    <string name="app_name" translatable="false">Chromium</string>
+-    <string name="bookmark_widget_title" translatable="false">Chromium bookmarks</string>
+-    <string name="search_widget_title" translatable="false">Chromium search</string>
+-    <string name="quick_action_search_widget_title" translatable="false">Chromium quick action search</string>
 +    <string name="app_name" translatable="false">Oxbow</string>
-     <string name="bookmark_widget_title" translatable="false">Chromium bookmarks</string>
-     <string name="search_widget_title" translatable="false">Chromium search</string>
-     <string name="quick_action_search_widget_title" translatable="false">Chromium quick action search</string>
++    <string name="bookmark_widget_title" translatable="false">Oxbow bookmarks</string>
++    <string name="search_widget_title" translatable="false">Oxbow search</string>
++    <string name="quick_action_search_widget_title" translatable="false">Oxbow quick action search</string>
+ </resources>
+diff --git a/chrome/app/theme/chromium/BRANDING b/chrome/app/theme/chromium/BRANDING
+index f8363d5..fd780a0 100644
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,9 +1,9 @@
+ COMPANY_FULLNAME=The Chromium Authors
+ COMPANY_SHORTNAME=The Chromium Authors
+-PRODUCT_FULLNAME=Chromium
+-PRODUCT_SHORTNAME=Chromium
+-PRODUCT_INSTALLER_FULLNAME=Chromium Installer
+-PRODUCT_INSTALLER_SHORTNAME=Chromium Installer
++PRODUCT_FULLNAME=Oxbow
++PRODUCT_SHORTNAME=Oxbow
++PRODUCT_INSTALLER_FULLNAME=Oxbow Installer
++PRODUCT_INSTALLER_SHORTNAME=Oxbow Installer
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+ MAC_BUNDLE_ID=org.chromium.Chromium
+ MAC_CREATOR_CODE=Cr24
+diff --git a/tools/grit/grit/node/message.py b/tools/grit/grit/node/message.py
+index 74413e1..73aa00d 100644
+--- a/tools/grit/grit/node/message.py
++++ b/tools/grit/grit/node/message.py
+@@ -54,6 +54,21 @@ _HTMLTOKEN = re.compile(r'<[/]?[a-z][a-z0-9]*[^>]*>', re.I)
+ # Finds HTML entities.
+ _HTMLENTITY = re.compile(r'&[^\s]*;')
+ 
++# Oxbow's name goes in here, after translation, so that it is right in every
++# language: changing the English text would lose its translations. What really
++# is Chromium's or Google's keeps its name.
++_CHROMIUM = re.compile(
++  r'(?:(?<=\\n)|(?<![\w/.:@&=-]))(?:Google )?(?:Chromium|Chrome)'
++  r'(?![A-Z0-9_/=]|book|cast|ium|\.\w|'
++  r'[ \xa0](?:Authors|OS\b|Web Store|Enterprise|for Testing|Remote Desktop|'
++  r'[Oo]pen[ -][Ss]ource))',
++  re.ASCII,
++)
++_NOT_OXBOW = re.compile(
++  r'Chrome (?:Web Store|Enterprise|Remote Desktop|OS\b)|Chromebook|ChromeOS'
++)
++_KEEP_NAME = re.compile(r'COPYRIGHT|LICENSE|COMPANY_NAME$')
++
+ 
+ class MessageNode(base.ContentNode):
+   '''A <message> element.'''
+@@ -291,6 +306,15 @@ class MessageNode(base.ContentNode):
+       msg = _ELLIPSIS_PATTERN.sub(_ELLIPSIS_SYMBOL, msg)
+     # Always remove all byte order marks (\uFEFF) https://crbug.com/1033305
+     msg = msg.replace('\ufeff', '')
++    if 'Chrom' in msg and not _KEEP_NAME.search(self.attrs.get('name', '')):
++      english = self.clique.GetMessage().GetRealContent()
++      if 'Additional Terms' in english:
++        pass  # A document of Google's.
++      elif lang.startswith('en') or not _NOT_OXBOW.search(english):
++        msg = _CHROMIUM.sub('Oxbow', msg)
++      else:
++        # The name of Google's service may be translated beyond recognition.
++        msg = re.sub(r'\bChromium\b(?! ?OS)', 'Oxbow', msg)
+     return msg.replace('[GRITLANGCODE]', lang)
+ 
+   def NameOrOffset(self):

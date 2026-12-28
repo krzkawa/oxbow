@@ -20,7 +20,7 @@ for (const button of document.querySelectorAll("[data-page]")) {
 }
 
 const sites = document.getElementById("sites");
-for (const { url, title } of (await chrome.topSites.get()).slice(0, 6)) {
+for (const { url, title } of (await chrome.topSites.get()).slice(0, 8)) {
   const link = document.createElement("a");
   const img = document.createElement("img");
   const name = document.createElement("span");

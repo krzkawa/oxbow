@@ -28,14 +28,16 @@ nav span { display: block; overflow: hidden; text-overflow: ellipsis; white-spac
 footer { display: flex; justify-content: flex-end; gap: 4px; padding: 16px 28px; }
 button { width: 40px; height: 40px; padding: 9px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 button:active, nav a:active { background: #ffffff2e; }
+/* A phone already has the address bar, the time and Oxbow's buttons on screen. */
 @media (max-width: 620px) {
-  header { flex-direction: column-reverse; gap: 20px; padding: 24px 24px 0; }
-  dl { gap: 28px; }
-  dd { font-size: 26px; }
-  main { gap: 20px; padding: 6vh 16px 16px; }
-  nav { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  time, form, footer { display: none; }
+  header { padding: 20px 16px 0; }
+  dl { width: 100%; gap: 0; padding: 18px 0; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); backdrop-filter: blur(18px); }
+  dl div { flex: 1; padding: 0 18px; }
+  dl div + div { border-left: 1px solid var(--line); }
+  dd { font-size: 32px; }
+  main { padding: 16px; }
+  nav { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
   nav a { width: auto; min-width: 0; }
-  footer { justify-content: center; gap: 20px; }
-  button { width: 48px; height: 48px; padding: 12px; }
 }
 @media (hover: none) { button:hover:not(:active), nav a:hover:not(:active) { background: none; } }
