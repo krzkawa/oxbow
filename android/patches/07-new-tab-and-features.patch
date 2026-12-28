@@ -1,3 +1,19 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 6ac6f52..26ce09c 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -2840,7 +2840,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             if (!mPendingInitialTabCreation) {
+                 Tab currentTab = getActivityTab();
+                 boolean isTabNtp = isTabRegularNtp(currentTab);
+-                boolean isTabWebUiNtp = UrlOverrideUtils.isWebUiNtpOverrideEnabled();
++                // A new tab page from an extension isn't a native page either.
++                boolean isTabWebUiNtp =
++                        UrlOverrideUtils.isWebUiNtpOverrideEnabled()
++                                || UrlOverrideUtils.isNtpOverrideEnabled();
+                 assumeNonNull(currentTab);
+                 if (isTabNtp && !currentTab.isNativePage() && !isTabWebUiNtp) {
+                     // This will be a NTP, but the native page hasn't been created yet. Need to wait
 diff --git a/chrome/browser/flags/android/chrome_feature_list.cc b/chrome/browser/flags/android/chrome_feature_list.cc
 index 96dff19..23bf56b 100644
 --- a/chrome/browser/flags/android/chrome_feature_list.cc

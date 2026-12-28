@@ -1,3 +1,28 @@
+diff --git a/chrome/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarActionEligibility.java b/chrome/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarActionEligibility.java
+index 7b2e54d..fb3f23e 100644
+--- a/chrome/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarActionEligibility.java
++++ b/chrome/browser/ui/android/bottombar/java/src/org/chromium/chrome/browser/ui/bottombar/BottomBarActionEligibility.java
+@@ -72,19 +72,7 @@ public class BottomBarActionEligibility {
+      */
+     @ActionId
+     public static int getCandidateExtraAction(@Nullable Profile profile) {
+-        if (profile == null) {
+-            return ACTION_NONE;
+-        }
+-
+-        Profile originalProfile = profile.getOriginalProfile();
+-        boolean isGlicProfileEnabled = GlicEnabling.isEnabledForProfile(originalProfile);
+-
+-        // Check if GLIC is enabled for this profile.
+-        if (isGlicProfileEnabled) {
+-            sCachedCandidateExtraAction = ActionId.GLIC;
+-            return BottomBarConfigUtils.isGlicButtonEnabled() ? ActionId.GLIC : ACTION_NONE;
+-        }
+-
++        // Oxbow has no Gemini button.
+         sCachedCandidateExtraAction = ACTION_NONE;
+         return ACTION_NONE;
+     }
 diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
 index a355d7f..753c0f9 100644
 --- a/chrome/common/chrome_features.cc
