@@ -121,7 +121,7 @@ index 0000000..67adce3
 +                                  std::size(kOnReps),
 +                                  "oxbow_shields_on");
 +
-+CefOxbowShieldsState GetState(const GURL& page) {
++CefOxbowShieldsState StateOf(const GURL& page) {
 +  CefOxbowShieldsState state = {1, 0, 0};
 +  g_state(page.spec().c_str(), &state);
 +  return state;
@@ -189,7 +189,7 @@ index 0000000..67adce3
 +void OxbowShieldsButton::Refresh() {
 +  const GURL page = GetPage();
 +  const bool is_site = page.SchemeIsHTTPOrHTTPS();
-+  const CefOxbowShieldsState state = GetState(page);
++  const CefOxbowShieldsState state = StateOf(page);
 +  const bool on = !is_site || state.enabled;
 +
 +  SetVectorIcon(on ? kOnIcon : kOffIcon);
