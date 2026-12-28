@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsFer/3LOltfdq+OOeyZRn/u6IChBLGDwQMB6ty8DSaCNyxa9/d1tBLb1cBEMliO5h/TKsvPPp1Hc9L+wV8EKdcNoA0NFtC0SHwcb080FrZg2XZFVuPdYWtMaAHvbvdAkBkI6oE8ZH82t13/ed6LCcA6sK9i3UuTEr2y9ZN1gsrdhfkpnvHcAEmbAX1Bq9pZPYDO+TZ5GvMlXMeGaSrCYGA4dFsytTQA2bueO8ViZ9T770baywhvcuzDxGdzdcGDo4srRAvqbeLYo3Op7TGBukYNc+uhpBJmoJCXZ+7MIN/v0hPIY0GEw9XcNS+dz8jmgRzo5sqGr6ADqXCQSA3PuvwIDAQAB",
+  "name": "New tab",
+  "description": "Oxbow's new tab page.",
+  "version": "1.0",
+  "permissions": ["favicon", "search", "tabs", "topSites"],
+  "host_permissions": ["https://shields.oxbow.internal/*"],
+  "chrome_url_overrides": { "newtab": "newtab.html" }
+}
