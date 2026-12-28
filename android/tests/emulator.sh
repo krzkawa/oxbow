@@ -7,7 +7,12 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
 export ANDROID_AVD_HOME=$HOME/avd
 mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;google_apis;x86_64'
-(yes || true) | sdkmanager --install emulator platform-tools "$image" > sdk.log 2>&1 || { tail sdk.log; exit 1; }
+for try in 1 2 3; do
+  (yes || true) | sdkmanager --install emulator platform-tools "$image" > sdk.log 2>&1 && break
+  tail -5 sdk.log
+  [ $try -lt 3 ] || exit 1
+  sleep 10
+done
 echo no | avdmanager create avd -n phone -k "$image" -d pixel_6 --force
 printf 'hw.ramSize=6144\ndisk.dataPartition.size=8G\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
 emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
