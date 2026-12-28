@@ -28,8 +28,11 @@ jobs:
         with:
           cache-on-failure: true
           cache-directories: .cef
-      - run: cargo test -p oxbow-shields
+      - run: cargo test -p oxbow-shields -p oxbow-rename
       - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
+      - name: Put Oxbow's name into the engine
+        shell: bash
+        run: cargo run --release -p oxbow-rename -- "$CEF_PATH"
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |

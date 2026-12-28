@@ -1013,6 +1013,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxbow-rename"
+version = "0.1.0"
+
+[[package]]
 name = "oxbow-shields"
 version = "0.1.0"
 dependencies = [

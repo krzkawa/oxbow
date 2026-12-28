@@ -10,12 +10,15 @@ It is an independent project with its own name and code, not a Brave product.
   [CEF](https://github.com/chromiumembedded/cef) and
   [cef-rs](https://github.com/tauri-apps/cef-rs), using Chromium's own window,
   tabs and extension system. Right-click a page to turn Shields on or off.
+- `crates/rename`: puts Oxbow's name and logo into Chromium's own texts and
+  pictures, in every language. Credits to the Chromium project stay.
 
 ## Build
 
 ```sh
 cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
 export CEF_PATH=$PWD/.cef                # where the engine is downloaded to
+cargo run -p oxbow-rename -- "$CEF_PATH"
 bundle-cef-app oxbow -o dist --release   # on macOS, leave out --release
 ```
 
@@ -23,7 +26,7 @@ The first build downloads Chromium (CEF). To type-check without it:
 
 ```sh
 cargo clippy -p oxbow --no-default-features --features check-only,download
-cargo test -p oxbow-shields
+cargo test -p oxbow-shields -p oxbow-rename
 ```
 
 ## Platforms
