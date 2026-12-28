@@ -1,0 +1,24 @@
+# Tries the extension tests on Chromium's own Android build, which is ready
+# in minutes, to find out what the platform itself can do.
+name: android-try
+on:
+  push:
+    branches: [android]
+    paths: ['android/tests/device.mjs', '.github/workflows/android-try.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Chromium for Android
+        run: |
+          base=https://storage.googleapis.com/chromium-browser-snapshots/AndroidDesktop_x64
+          curl -sSfo c.zip $base/1782746/chrome-android-desktop.zip
+          unzip -jq c.zip '*/ChromePublic.apk' && rm c.zip
+      - run: android/tests/emulator.sh node android/tests/device.mjs ChromePublic.apk shots --chromium
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

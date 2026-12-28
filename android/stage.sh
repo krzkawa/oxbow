@@ -13,7 +13,7 @@ mkdir -p "$work" && cd "$work"
 
 if [ ! -d depot_tools ]; then
   git clone -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
-  depot_tools/ensure_bootstrap
+  "$PWD/depot_tools/ensure_bootstrap"
 fi
 
 retry() {

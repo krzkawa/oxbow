@@ -2,7 +2,7 @@ name: android
 on:
   push:
     branches: [android]
-    paths: ['android/**', '.github/workflows/android*.yml', 'crates/shields/**']
+    paths: ['android/**', '!android/tests/**', '.github/workflows/android.yml', '.github/workflows/android-stage.yml', 'crates/shields/**']
 permissions:
   contents: read
   actions: read
@@ -17,3 +17,15 @@ jobs:
   s6: { needs: s5, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 6 } }
   s7: { needs: s6, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 7 } }
   s8: { needs: s7, strategy: { fail-fast: false, matrix: { cpu: [arm64, x64] } }, uses: ./.github/workflows/android-stage.yml, with: { cpu: '${{ matrix.cpu }}', stage: 8 } }
+  test:
+    needs: s8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: oxbow-android-x64 }
+      - run: android/tests/emulator.sh node android/tests/device.mjs Oxbow.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

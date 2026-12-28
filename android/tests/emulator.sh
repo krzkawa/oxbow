@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Starts an Android emulator on a GitHub machine and runs the given command.
+set -euo pipefail
+sudo chmod 666 /dev/kvm
+export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+image='system-images;android-35;google_apis;x86_64'
+(yes || true) | sdkmanager --install emulator platform-tools "$image" > sdk.log 2>&1 || { tail sdk.log; exit 1; }
+echo no | avdmanager create avd -n phone -k "$image" -d pixel_6 --force
+printf 'hw.ramSize=6144\ndisk.dataPartition.size=8G\n' >> ~/.android/avd/phone.avd/config.ini
+emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell input keyevent 82
+"$@"
