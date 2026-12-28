@@ -1,0 +1,50 @@
+diff --git a/chrome/browser/resources/extensions/extensions.html b/chrome/browser/resources/extensions/extensions.html
+index ac398cf..cd55636 100644
+--- a/chrome/browser/resources/extensions/extensions.html
++++ b/chrome/browser/resources/extensions/extensions.html
+@@ -3,6 +3,7 @@
+     class="loading $i18n{loadTimeClasses}" $i18n{webuiRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
+ <head>
+   <meta charset="utf8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
+   <meta name="color-scheme" content="light dark">
+   <title>$i18n{title}</title>
+   <base href="chrome://extensions">
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+index 05cc88e..03c8478 100644
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -120,3 +120,15 @@ managed-footnote {
+    * is clickable. */
+   z-index: 1;
+ }
++
++/* Phones. */
++@media (max-width: 520px) {
++  .items-container,
++  #content-wrapper {
++    --extensions-card-width: calc(100vw - 32px);
++  }
++
++  #content-wrapper {
++    padding: 16px 16px 64px;
++  }
++}
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+index 881317e..ab38622 100644
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -97,3 +97,13 @@ picture[slot='product-logo'] img {
+   width: 100%;
+ }
+ 
++/* Phones. */
++@media (max-width: 520px) {
++  #buttonStrip {
++    margin-inline-start: 16px;
++  }
++
++  #buttonStrip cr-button {
++    margin-inline-end: 8px;
++  }
++}

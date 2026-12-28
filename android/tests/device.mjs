@@ -175,6 +175,20 @@ try {
       await onPage("document.forms.search.q.value = 'oxbow'; document.forms.search.requestSubmit()", "chrome://newtab");
       await tab("q=oxbow");
     });
+    await check("oxbow:// addresses open Chromium's own pages", async () => {
+      for (const page of ["version", "extensions"]) {
+        await tap("New tab");
+        await sleep(2000);
+        await tap("Search Google or type URL");
+        await sleep(1000);
+        adb("shell", "input", "text", `oxbow://${page}`);
+        adb("shell", "input", "keyevent", "ENTER");
+        await tab(`chrome://${page}`);
+        await until("the address", () => find(`oxbow://${page}`));
+        await sleep(2000);
+        shot(`oxbow-${page}`);
+      }
+    });
     await check("the first tab after a new start is Oxbow's, with the bottom bar", async () => {
       adb("shell", "pm", "clear", app);
       adb("shell", "pm", "grant", app, "android.permission.POST_NOTIFICATIONS");

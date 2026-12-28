@@ -80,6 +80,21 @@ index 94c4d24..5d82d12 100644
      private static @Nullable Boolean sShareImageEnabledForTesting;
  
      /**
+diff --git a/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/signin_promo/SigninPromoMediator.java b/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/signin_promo/SigninPromoMediator.java
+index aae6642..6d38e36 100644
+--- a/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/signin_promo/SigninPromoMediator.java
++++ b/chrome/browser/ui/android/signin/java/src/org/chromium/chrome/browser/ui/signin/signin_promo/SigninPromoMediator.java
+@@ -170,7 +170,9 @@ final class SigninPromoMediator
+             return false;
+         }
+ 
+-        return !mMaxImpressionReached && mPromoDelegate.canShowPromo();
++        return !mMaxImpressionReached
++                && mSigninManager.isSigninAllowed()
++                && mPromoDelegate.canShowPromo();
+     }
+ 
+     void onSigninUndone() {
 diff --git a/chrome/common/chrome_features.cc b/chrome/common/chrome_features.cc
 index a355d7f..753c0f9 100644
 --- a/chrome/common/chrome_features.cc
@@ -120,3 +135,17 @@ index e0f5c3a..edb62ad 100644
  
  // Enables popup variations (e.g. accordion menu) for mobile Fusebox.
  BASE_FEATURE(kOmniboxFuseboxPopupVariations, DISABLED);
+diff --git a/components/signin/internal/identity_manager/primary_account_manager.cc b/components/signin/internal/identity_manager/primary_account_manager.cc
+index 7c0528c..89a36dc 100644
+--- a/components/signin/internal/identity_manager/primary_account_manager.cc
++++ b/components/signin/internal/identity_manager/primary_account_manager.cc
+@@ -338,7 +338,8 @@ void PrimaryAccountManager::RegisterProfilePrefs(PrefRegistrySimple* registry) {
+       prefs::kGoogleServicesSyncingUsernameMigratedToSignedIn, std::string());
+   registry->RegisterIntegerPref(prefs::kGoogleServicesSyncingUserMigrationType,
+                                 /*SyncToSigninMigrationType::kUnknown=*/0);
+-  registry->RegisterBooleanPref(prefs::kSigninAllowed, true);
++  // Oxbow doesn't offer to sign in to Google until it's turned on in settings.
++  registry->RegisterBooleanPref(prefs::kSigninAllowed, false);
+   registry->RegisterBooleanPref(prefs::kSignedInWithCredentialProvider, false);
+   registry->RegisterBooleanPref(prefs::kExplicitBrowserSignin, false);
+   registry->RegisterBooleanPref(prefs::kPrimaryAccountSetAfterSigninMigration,
