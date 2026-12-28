@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cef::*;
 use oxbow_shields::{Decision, RequestInfo, Shields};
 
-use crate::ui;
+use crate::{toolbar, ui};
 
 wrap_request_context_handler! {
     pub struct ProfileHandler {
@@ -71,7 +71,10 @@ wrap_resource_request_handler! {
             });
             match decision {
                 Decision::Allow => {}
-                Decision::Block => return ReturnValue::CANCEL,
+                Decision::Block => {
+                    toolbar::changed();
+                    return ReturnValue::CANCEL;
+                }
                 Decision::Rewrite(to) => request.set_url(Some(&CefString::from(to.as_str()))),
             }
             // Global Privacy Control: asks sites not to sell or share data.

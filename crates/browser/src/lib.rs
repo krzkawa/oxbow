@@ -6,6 +6,7 @@ mod client;
 #[cfg(target_os = "macos")]
 mod mac;
 mod requests;
+mod toolbar;
 mod ui;
 
 use std::{path::PathBuf, sync::Arc};
@@ -52,7 +53,8 @@ pub fn run(args: impl FnOnce() -> args::Args, sandbox: *mut u8) -> i32 {
     if let Err(e) = ui::write_first_preferences(&default_profile) {
         eprintln!("oxbow: starting settings not written: {e}");
     }
-    let ui_dir = ui::install(&profile)
+    let has_button = toolbar::connect(&shields);
+    let ui_dir = ui::install(&profile, has_button)
         .expect("profile folder is writable")
         .to_string_lossy()
         .into_owned();

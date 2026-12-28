@@ -2,6 +2,7 @@
 //! and the private address through which it talks to Shields.
 
 use std::{
+    borrow::Cow,
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -39,16 +40,31 @@ const FILES: &[(&str, &[u8])] = files![
 ];
 
 /// Writes the extension into the profile, since Chromium loads it from a folder.
-pub fn install(profile: &Path) -> io::Result<PathBuf> {
+/// With `has_button` the engine draws Shields itself, which leaves the
+/// extension only the new tab page.
+pub fn install(profile: &Path, has_button: bool) -> io::Result<PathBuf> {
     let dir = profile.join("Built-in UI");
     fs::create_dir_all(&dir)?;
     for (name, bytes) in FILES {
         let path = dir.join(name);
-        if fs::read(&path).ok().as_deref() != Some(bytes) {
+        let mut bytes = Cow::Borrowed(*bytes);
+        if has_button && *name == "manifest.json" {
+            bytes = without_shields(&bytes).into();
+        }
+        if fs::read(&path).ok().as_deref() != Some(&*bytes) {
             fs::write(path, bytes)?;
         }
     }
     Ok(dir)
+}
+
+fn without_shields(manifest: &[u8]) -> Vec<u8> {
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(manifest).expect("our own manifest");
+    let fields = manifest.as_object_mut().expect("our own manifest");
+    fields.remove("action");
+    fields.remove("background");
+    manifest.to_string().into_bytes()
 }
 
 /// Settings a new profile starts with. Chromium owns the file afterwards.

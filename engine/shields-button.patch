@@ -1,0 +1,427 @@
+diff --git a/chrome/browser/ui/views/toolbar/BUILD.gn b/chrome/browser/ui/views/toolbar/BUILD.gn
+index fcc7a53..9e06271 100644
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -21,6 +21,7 @@ source_set("toolbar") {
+     "download_button.h",
+     "home_button.h",
+     "overflow_button.h",
++    "oxbow_shields_button.h",
+     "overflow_menu.h",
+     "pinned_action_toolbar_button.h",
+     "pinned_action_toolbar_button_menu_model.h",
+@@ -181,6 +182,7 @@ source_set("impl") {
+     "home_button.cc",
+     "overflow_button.cc",
+     "overflow_menu.cc",
++    "oxbow_shields_button.cc",
+     "pinned_action_toolbar_button.cc",
+     "pinned_action_toolbar_button_menu_model.cc",
+     "pinned_toolbar_actions_container.cc",
+diff --git a/chrome/browser/ui/views/toolbar/oxbow_shields_button.cc b/chrome/browser/ui/views/toolbar/oxbow_shields_button.cc
+new file mode 100644
+index 0000000..67adce3
+--- /dev/null
++++ b/chrome/browser/ui/views/toolbar/oxbow_shields_button.cc
+@@ -0,0 +1,257 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#include "chrome/browser/ui/views/toolbar/oxbow_shields_button.h"
++
++#include <stdint.h>
++
++#include <atomic>
++#include <iterator>
++#include <utility>
++
++#include "base/functional/bind.h"
++#include "base/i18n/number_formatting.h"
++#include "base/no_destructor.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "build/build_config.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "content/public/browser/browser_task_traits.h"
++#include "content/public/browser/browser_thread.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/reload_type.h"
++#include "content/public/browser/web_contents.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/base/mojom/dialog_button.mojom.h"
++#include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/vector_icon_types.h"
++#include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/controls/button/toggle_button.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/box_layout_view.h"
++#include "ui/views/style/typography.h"
++#include "url/gurl.h"
++
++#if BUILDFLAG(IS_WIN)
++#define OXBOW_EXPORT extern "C" __declspec(dllexport)
++#else
++#define OXBOW_EXPORT extern "C" __attribute__((visibility("default")))
++#endif
++
++// What the app says about one page. crates/browser/src/toolbar.rs has the same
++// struct.
++struct CefOxbowShieldsState {
++  int64_t enabled;
++  int64_t blocked;
++  int64_t total;
++};
++
++using StateFunction = void (*)(const char* url, CefOxbowShieldsState* state);
++using EnableFunction = void (*)(const char* url, int enabled);
++
++namespace {
++
++// Set once at startup, before the first window.
++StateFunction g_state = nullptr;
++EnableFunction g_enable = nullptr;
++
++// True while an update is on its way, so that a page with hundreds of blocked
++// requests doesn't cause hundreds of updates.
++std::atomic<bool> g_update_pending = false;
++
++base::RepeatingClosureList& ChangedCallbacks() {
++  static base::NoDestructor<base::RepeatingClosureList> callbacks;
++  return *callbacks;
++}
++
++#define SHIELD_OUTLINE                                                      \
++  gfx::CANVAS_DIMENSIONS, 24.f, gfx::MOVE_TO, 12.f, 2.f, gfx::LINE_TO,      \
++      20.f, 5.f, gfx::LINE_TO, 20.f, 11.f, gfx::CUBIC_TO, 20.f, 16.2f,      \
++      16.6f, 20.5f, 12.f, 22.f, gfx::CUBIC_TO, 7.4f, 20.5f, 4.f, 16.2f,     \
++      4.f, 11.f, gfx::LINE_TO, 4.f, 5.f, gfx::CLOSE, gfx::MOVE_TO, 12.f,    \
++      4.1f, gfx::LINE_TO, 18.f, 6.4f, gfx::LINE_TO, 18.f, 11.f,             \
++      gfx::CUBIC_TO, 18.f, 15.1f, 15.5f, 18.6f, 12.f, 19.9f, gfx::CUBIC_TO, \
++      8.5f, 18.6f, 6.f, 15.1f, 6.f, 11.f, gfx::LINE_TO, 6.f, 6.4f, gfx::CLOSE
++
++constexpr gfx::PathElement kOffPath[] = {SHIELD_OUTLINE};
++constexpr gfx::VectorIconRep kOffReps[] = {{kOffPath}};
++constexpr gfx::VectorIcon kOffIcon(kOffReps,
++                                   std::size(kOffReps),
++                                   "oxbow_shields_off");
++
++// The same outline with a filled center.
++constexpr gfx::PathElement kOnPath[] = {
++    SHIELD_OUTLINE, gfx::MOVE_TO,  12.f,          6.6f, gfx::LINE_TO,  16.f,
++    8.1f,           gfx::LINE_TO,  16.f,          11.f, gfx::CUBIC_TO, 16.f,
++    14.f,           14.4f,         16.6f,         12.f, 17.8f,         gfx::CUBIC_TO,
++    9.6f,           16.6f,         8.f,           14.f, 8.f,           11.f,
++    gfx::LINE_TO,   8.f,           8.1f,          gfx::CLOSE};
++constexpr gfx::VectorIconRep kOnReps[] = {{kOnPath}};
++constexpr gfx::VectorIcon kOnIcon(kOnReps,
++                                  std::size(kOnReps),
++                                  "oxbow_shields_on");
++
++CefOxbowShieldsState GetState(const GURL& page) {
++  CefOxbowShieldsState state = {1, 0, 0};
++  g_state(page.spec().c_str(), &state);
++  return state;
++}
++
++// Adds a row with a name on the left. The caller adds the right side.
++views::BoxLayoutView* AddRow(views::View* parent, const std::u16string& name) {
++  auto* row = parent->AddChildView(std::make_unique<views::BoxLayoutView>());
++  row->SetBetweenChildSpacing(16);
++  row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kCenter);
++  auto* label = row->AddChildView(std::make_unique<views::Label>(name));
++  label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  row->SetFlexForView(label, 1);
++  return row;
++}
++
++}  // namespace
++
++// Called by the app before it creates the first window.
++OXBOW_EXPORT void cef_oxbow_shields_connect(StateFunction state,
++                                            EnableFunction enable) {
++  g_state = state;
++  g_enable = enable;
++}
++
++// Called by the app on any thread after it blocked something.
++OXBOW_EXPORT void cef_oxbow_shields_changed() {
++  if (g_update_pending.exchange(true)) {
++    return;
++  }
++  content::GetUIThreadTaskRunner({})->PostDelayedTask(
++      FROM_HERE, base::BindOnce([] {
++        g_update_pending = false;
++        ChangedCallbacks().Notify();
++      }),
++      base::Milliseconds(200));
++}
++
++OxbowShieldsButton::OxbowShieldsButton(BrowserWindowInterface* browser)
++    : ToolbarButton(base::BindRepeating(&OxbowShieldsButton::OnPressed,
++                                        base::Unretained(this))),
++      browser_(browser) {
++  // The count goes after the icon.
++  SetHorizontalAlignment(gfx::ALIGN_LEFT);
++  SetVectorIcon(kOnIcon);
++  SetTooltipText(u"Shields");
++  GetViewAccessibility().SetName(u"Shields");
++  changed_subscription_ = ChangedCallbacks().Add(base::BindRepeating(
++      &OxbowShieldsButton::Refresh, base::Unretained(this)));
++}
++
++OxbowShieldsButton::~OxbowShieldsButton() = default;
++
++// static
++bool OxbowShieldsButton::IsConnected() {
++  return g_state && g_enable;
++}
++
++GURL OxbowShieldsButton::GetPage() const {
++  content::WebContents* contents =
++      browser_->GetTabStripModel()->GetActiveWebContents();
++  return contents ? contents->GetLastCommittedURL() : GURL();
++}
++
++void OxbowShieldsButton::Refresh() {
++  const GURL page = GetPage();
++  const bool is_site = page.SchemeIsHTTPOrHTTPS();
++  const CefOxbowShieldsState state = GetState(page);
++  const bool on = !is_site || state.enabled;
++
++  SetVectorIcon(on ? kOnIcon : kOffIcon);
++  std::u16string count;
++  if (is_site && on && state.blocked > 0) {
++    count = state.blocked > 99 ? u"99+" : base::FormatNumber(state.blocked);
++  }
++  if (count != GetText()) {
++    SetText(count);
++    PreferredSizeChanged();
++  }
++
++  if (!panel_widget_) {
++    return;
++  }
++  site_->SetText(is_site ? base::UTF8ToUTF16(page.host()) : u"Shields");
++  status_->SetText(!is_site ? u"Nothing to block on this page"
++                   : on     ? u"Shields are on"
++                            : u"Shields are off for this site");
++  toggle_->SetVisible(is_site);
++  if (toggle_->GetIsOn() != on) {
++    toggle_->SetIsOn(on);
++  }
++  blocked_->SetText(base::FormatNumber(is_site ? state.blocked : 0));
++  total_->SetText(base::FormatNumber(state.total));
++}
++
++void OxbowShieldsButton::OnPressed() {
++  if (panel_widget_) {
++    panel_widget_->Close();
++    return;
++  }
++
++  auto contents = std::make_unique<views::BoxLayoutView>();
++  contents->SetOrientation(views::BoxLayout::Orientation::kVertical);
++  contents->SetCrossAxisAlignment(
++      views::BoxLayout::CrossAxisAlignment::kStretch);
++  contents->SetBetweenChildSpacing(12);
++
++  site_ = contents->AddChildView(std::make_unique<views::Label>(
++      std::u16string(), views::style::CONTEXT_DIALOG_TITLE));
++  site_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++
++  views::BoxLayoutView* row = AddRow(contents.get(), std::u16string());
++  status_ = static_cast<views::Label*>(row->children()[0]);
++  toggle_ = row->AddChildView(std::make_unique<views::ToggleButton>(
++      base::BindRepeating(&OxbowShieldsButton::OnToggled,
++                          base::Unretained(this))));
++  toggle_->GetViewAccessibility().SetName(u"Shields for this site");
++
++  row = AddRow(contents.get(), u"Blocked on this page");
++  blocked_ = row->AddChildView(std::make_unique<views::Label>());
++  row = AddRow(contents.get(), u"Blocked in total");
++  total_ = row->AddChildView(std::make_unique<views::Label>());
++
++  panel_ = std::make_unique<views::BubbleDialogDelegate>(
++      static_cast<views::View*>(this), views::BubbleBorder::TOP_RIGHT);
++  panel_->SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
++  panel_->SetAccessibleTitle(u"Shields");
++  panel_->set_margins(gfx::Insets(16));
++  panel_->set_fixed_width(300);
++  panel_->SetContentsView(std::move(contents));
++  panel_widget_ = views::BubbleDialogDelegate::CreateBubble(
++      panel_.get(), base::BindOnce(&OxbowShieldsButton::OnPanelClosed,
++                                   base::Unretained(this)));
++  Refresh();
++  panel_widget_->Show();
++}
++
++void OxbowShieldsButton::OnToggled() {
++  g_enable(GetPage().spec().c_str(), toggle_->GetIsOn());
++  Refresh();
++  if (content::WebContents* contents =
++          browser_->GetTabStripModel()->GetActiveWebContents()) {
++    contents->GetController().Reload(content::ReloadType::NORMAL,
++                                     /*check_for_repost=*/true);
++  }
++}
++
++void OxbowShieldsButton::OnPanelClosed(views::Widget::ClosedReason reason) {
++  site_ = nullptr;
++  status_ = nullptr;
++  toggle_ = nullptr;
++  blocked_ = nullptr;
++  total_ = nullptr;
++  panel_widget_.reset();
++  panel_.reset();
++}
++
++BEGIN_METADATA(OxbowShieldsButton)
++END_METADATA
+diff --git a/chrome/browser/ui/views/toolbar/oxbow_shields_button.h b/chrome/browser/ui/views/toolbar/oxbow_shields_button.h
+new file mode 100644
+index 0000000..7373c3f
+--- /dev/null
++++ b/chrome/browser/ui/views/toolbar/oxbow_shields_button.h
+@@ -0,0 +1,64 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this
++// file, You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_TOOLBAR_OXBOW_SHIELDS_BUTTON_H_
++#define CHROME_BROWSER_UI_VIEWS_TOOLBAR_OXBOW_SHIELDS_BUTTON_H_
++
++#include <memory>
++#include <string>
++
++#include "base/callback_list.h"
++#include "base/memory/raw_ptr.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_button.h"
++#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/views/widget/widget.h"
++
++class BrowserWindowInterface;
++class GURL;
++
++namespace views {
++class BubbleDialogDelegate;
++class Label;
++class ToggleButton;
++}  // namespace views
++
++// Oxbow's Shields button beside the address bar, and the panel it opens. The
++// blocking itself happens in the Oxbow app, which connects through the
++// cef_oxbow_shields_* functions.
++class OxbowShieldsButton : public ToolbarButton {
++  METADATA_HEADER(OxbowShieldsButton, ToolbarButton)
++
++ public:
++  explicit OxbowShieldsButton(BrowserWindowInterface* browser);
++  OxbowShieldsButton(const OxbowShieldsButton&) = delete;
++  OxbowShieldsButton& operator=(const OxbowShieldsButton&) = delete;
++  ~OxbowShieldsButton() override;
++
++  // Whether the app has connected Shields. Without it there is no button.
++  static bool IsConnected();
++
++  // Shows the state of the active tab.
++  void Refresh();
++
++ private:
++  GURL GetPage() const;
++  void OnPressed();
++  void OnToggled();
++  void OnPanelClosed(views::Widget::ClosedReason reason);
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++
++  // The panel, while it is open.
++  std::unique_ptr<views::BubbleDialogDelegate> panel_;
++  std::unique_ptr<views::Widget> panel_widget_;
++  raw_ptr<views::Label> site_ = nullptr;
++  raw_ptr<views::Label> status_ = nullptr;
++  raw_ptr<views::ToggleButton> toggle_ = nullptr;
++  raw_ptr<views::Label> blocked_ = nullptr;
++  raw_ptr<views::Label> total_ = nullptr;
++
++  base::CallbackListSubscription changed_subscription_;
++};
++
++#endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_OXBOW_SHIELDS_BUTTON_H_
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index 5eb2407..72d65b1 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -108,6 +108,7 @@
+ #include "chrome/browser/ui/views/toolbar/chrome_labs/chrome_labs_coordinator.h"
+ #include "chrome/browser/ui/views/toolbar/home_button.h"
+ #include "chrome/browser/ui/views/toolbar/overflow_menu.h"
++#include "chrome/browser/ui/views/toolbar/oxbow_shields_button.h"
+ #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
+ #include "chrome/browser/ui/views/toolbar/reload_button.h"
+ #include "chrome/browser/ui/views/toolbar/split_tabs_button.h"
+@@ -505,6 +506,11 @@ void ToolbarView::Init() {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
+ 
++  if (OxbowShieldsButton::IsConnected()) {
++    oxbow_shields_ =
++        AddChildView(std::make_unique<OxbowShieldsButton>(browser_));
++  }
++
+   bool is_glic_left_of_profile =
+       features::kGlicToolbarButtonLocationParam.Get() ==
+           features::GlicToolbarButtonLocation::kLeftOfProfileChip ||
+@@ -1231,6 +1237,10 @@ void ToolbarView::Update(WebContents* tab) {
+     custom_tab_bar_->UpdateContents();
+   }
+ 
++  if (oxbow_shields_) {
++    oxbow_shields_->Refresh();
++  }
++
+   if (extensions_container_) {
+     extensions_container_->UpdateAllIcons();
+   }
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+index b2af461..287167a 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -55,6 +55,7 @@ class BrowserWindowInterface;
+ class ExtensionsToolbarButton;
+ class ExtensionsToolbarDesktop;
+ class HomeButton;
++class OxbowShieldsButton;
+ class ExtensionsToolbarCoordinator;
+ class MediaToolbarButton;
+ class ReloadButton;
+@@ -416,6 +417,7 @@ class ToolbarView : public views::AccessiblePaneView,
+   raw_ptr<ReloadButton> reload_ = nullptr;
+   raw_ptr<WebUIToolbarWebView> toolbar_webview_ = nullptr;
+   raw_ptr<HomeButton> home_ = nullptr;
++  raw_ptr<OxbowShieldsButton> oxbow_shields_ = nullptr;
+   raw_ptr<SplitTabsToolbarButton> split_tabs_ = nullptr;
+   raw_ptr<CustomTabBarView> custom_tab_bar_ = nullptr;
+   raw_ptr<LocationBarView> location_bar_view_ = nullptr;
+diff --git a/extensions/browser/unpacked_installer.cc b/extensions/browser/unpacked_installer.cc
+index 642115f..0381649 100644
+--- a/extensions/browser/unpacked_installer.cc
++++ b/extensions/browser/unpacked_installer.cc
+@@ -173,6 +173,14 @@ bool UnpackedInstaller::LoadFromCommandLine(const base::FilePath& path_in,
+     return false;
+   }
+ 
++  // Oxbow's own new tab page is part of the browser, so keep it out of the
++  // extensions menu and chrome://extensions.
++  if (extension()->id() == "odecjekdllhfpeciklnjefnjfolbifem" &&
++      !LoadExtension(mojom::ManifestLocation::kComponent, GetFlags(), &error)) {
++    ReportExtensionLoadError(error);
++    return false;
++  }
++
+   if (only_allow_apps && !extension()->is_platform_app()) {
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+     // Avoid crashing for users with hijacked shortcuts.

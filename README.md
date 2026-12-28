@@ -52,7 +52,7 @@ more of disk, once per system and chip, and again for every Chromium update.
 After that:
 
 ```sh
-CEF_PATH=<your engine> OXBOW_TEST_V2=1 node tests/smoke.mjs <path to oxbow>
+CEF_PATH=<your engine> OXBOW_TEST_ENGINE=1 node tests/smoke.mjs <path to oxbow>
 ```
 
 The Chrome Web Store no longer offers Manifest V2 extensions, so they have to

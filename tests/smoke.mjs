@@ -23,10 +23,9 @@ const page = `http://127.0.0.1:${server.address().port}/`;
 
 const profile = mkdtempSync(join(tmpdir(), "oxbow-"));
 // A refused extension opens an error box that halts the browser on Windows and
-// macOS, so the V2 one is only for engines built to accept it.
-const extensions = ["extension", ...(process.env.OXBOW_TEST_V2 ? ["extension-v2"] : [])].map((d) =>
-  join(here, d),
-);
+// macOS, so the V2 one is only for Oxbow's own engine.
+const ownEngine = Boolean(process.env.OXBOW_TEST_ENGINE);
+const extensions = ["extension", ...(ownEngine ? ["extension-v2"] : [])].map((d) => join(here, d));
 const browser = spawn(
   exe,
   [
@@ -108,9 +107,8 @@ try {
 
   const v3 = await until("V3 extension", () => data("extension")).catch((e) => e.message);
   check("Manifest V3 extension works", v3 === "ok", v3);
-  // Needs an engine built with engine/enable-manifest-v2.patch.
   const v2 =
-    process.env.OXBOW_TEST_V2 &&
+    ownEngine &&
     (await until("V2 extension", () => data("extensionV2"), 5000).catch((e) => e.message));
   if (v2) check("Manifest V2 extension works", v2 === "ok", v2);
 
@@ -143,19 +141,33 @@ try {
     await view.shot(name);
     return { view, total };
   };
-  const worker = await attach((await targets()).find((t) => t.url === `${ui}/badge.js`));
-  await worker.evaluate("chrome.action.openPopup()");
-  const popup = await attach(
-    await until("the Shields popup", async () =>
-      (await targets()).find((t) => t.url === `${ui}/panel.html`),
-    ),
-  );
-  const blockedHere = () => popup.evaluate(`document.getElementById("blocked").textContent`);
-  await until("the popup's count", async () => (await blockedHere()) === "1", 5000).catch(() => {});
-  check("Shields popup counts this page", (await blockedHere()) === "1");
-  await popup.shot("popup");
-  await sleep(1500);
-  await popup.evaluate(`document.getElementById("on").click()`);
+  if (ownEngine) {
+    // The engine draws the button and its panel, which this test can't press.
+    // It asks and changes Shields the way the new tab page can.
+    const all = await targets();
+    check("Shields isn't an extension", !all.some((t) => t.url === `${ui}/badge.js`));
+    const { view } = await visit(`${ui}/newtab.html`, "newtab-own");
+    const ask = (call) =>
+      view.evaluate(`import("./shields.js").then((m) => m.${call}).then((s) => s.blocked)`);
+    const site = JSON.stringify(await tab.evaluate("location.href"));
+    const count = await ask(`state(${site})`);
+    check("Shields counts this page", count === 1, count);
+    await ask(`setEnabled(${site}, false)`);
+  } else {
+    const worker = await attach((await targets()).find((t) => t.url === `${ui}/badge.js`));
+    await worker.evaluate("chrome.action.openPopup()");
+    const popup = await attach(
+      await until("the Shields popup", async () =>
+        (await targets()).find((t) => t.url === `${ui}/panel.html`),
+      ),
+    );
+    const blockedHere = () => popup.evaluate(`document.getElementById("blocked").textContent`);
+    await until("the popup's count", async () => (await blockedHere()) === "1", 5000).catch(() => {});
+    check("Shields popup counts this page", (await blockedHere()) === "1");
+    await popup.shot("popup");
+    await sleep(1500);
+    await popup.evaluate(`document.getElementById("on").click()`);
+  }
   await until("the tracker with Shields off", async () => {
     await tab.evaluate(
       `document.head.append(Object.assign(document.createElement("script"),{src:"http://cdn.taboola.com:${server.address().port}/off.js"}))`,
@@ -166,8 +178,10 @@ try {
 
   const newtab = await visit("chrome://newtab/", "newtab");
   check("new tab page shows the blocked total", Number(newtab.total) >= 1, newtab.total);
-  const panel = await visit(`${ui}/panel.html`, "panel");
-  check("Shields panel shows the blocked total", Number(panel.total) >= 1, panel.total);
+  if (!ownEngine) {
+    const panel = await visit(`${ui}/panel.html`, "panel");
+    check("Shields panel shows the blocked total", Number(panel.total) >= 1, panel.total);
+  }
 } catch (e) {
   check("run finished", false, e.message);
   console.log(`browser ${ended}`);
