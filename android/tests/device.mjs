@@ -122,6 +122,7 @@ try {
     await sleep(2000);
     open(`${page}test.user.js`);
     await ready();
+    await sleep(2000);
     shot("userscript-install");
     await onPage("document.getElementById('install').click()", "install.html");
     await tab("manage.html");

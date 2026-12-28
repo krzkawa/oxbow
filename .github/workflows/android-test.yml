@@ -1,0 +1,24 @@
+# Tries a finished Oxbow APK on an emulator, without compiling anything.
+name: android-test
+on:
+  push:
+    branches: [android]
+    paths: ['android/tests/**', '.github/workflows/android-test.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  oxbow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep ^APK_RUN= android/tests/apk.env >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with: { name: oxbow-android-x64, run-id: '${{ env.APK_RUN }}', github-token: '${{ github.token }}' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y imagemagick
+      - run: android/tests/emulator.sh node android/tests/device.mjs Oxbow.apk shots
+        env: { SHOTS_IN_LOG: 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
