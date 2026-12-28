@@ -1,0 +1,11 @@
+# Ubuntu with everything Chromium 158 needs to compile, for other Linux systems.
+FROM docker.io/library/ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y ca-certificates curl file git lsb-release python3 sudo xz-utils
+RUN mkdir /deps && cd /deps \
+ && for f in install-build-deps.sh install-build-deps.py; do \
+      curl -fsSLO "https://raw.githubusercontent.com/chromium/chromium/158.0.8127.108/build/$f"; done \
+ && chmod +x install-build-deps.* \
+ && ./install-build-deps.sh --no-prompt --no-chromeos-fonts
+# Its own --quick-check asks for these two, but it doesn't install them.
+RUN apt-get install -y lib32gcc-s1 lib32stdc++6

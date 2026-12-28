@@ -24,7 +24,7 @@ type=$(stat -f -c %T "$folder")
 report "$(is test "$type" != ntfs -a "$type" != fuseblk -a "$type" != msdos)" "disk format: $type" \
   "use a Linux disk such as ext4 or btrfs, not a Windows one"
 
-for tool in git curl python3 lsb_release xz; do
+for tool in git curl; do
   report "$(is command -v $tool)" "$tool" "install it"
 done
 
@@ -34,8 +34,14 @@ case "$ID:${VERSION_CODENAME:-}" in
   ubuntu:focal | ubuntu:jammy | ubuntu:noble | ubuntu:resolute | debian:*) known=yes ;;
   *) known=no ;;
 esac
-report $known "system: ${PRETTY_NAME:-$ID}" \
-  "Chromium's package installer knows only Debian and Ubuntu LTS, so build in an Ubuntu 24.04 container"
+if [[ $known == yes ]]; then
+  report yes "system: $PRETTY_NAME, use build.sh" ""
+else
+  report "$(is command -v podman)" "system: ${PRETTY_NAME:-$ID}, use container.sh" \
+    "install podman (Arch-based: sudo pacman -S podman)"
+  report "$(is grep -q "^$(id -un):" /etc/subuid)" "user ids for containers" \
+    "run: sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 $(id -un)"
+fi
 
 echo
 if ((problems)); then echo "$problems to fix before building."; exit 1; fi
