@@ -164,6 +164,15 @@ try {
   }, 8000).catch(() => {});
   check("switching Shields off lets the page load it", seen.some((r) => r.url === "/off.js"));
 
+  // Chromium's own texts, as rewritten by crates/rename.
+  const made = await (
+    await fetch("http://127.0.0.1:9333/json/new?chrome://settings/help", { method: "PUT" })
+  ).json();
+  const about = await attach(made);
+  const title = () => about.evaluate("document.title");
+  await until("the about page", async () => (await title()).includes("Oxbow"), 8000).catch(() => {});
+  check("Chromium's pages say Oxbow", (await title()).includes("Oxbow"), await title());
+
   const newtab = await visit("chrome://newtab/", "newtab");
   check("new tab page shows the blocked total", Number(newtab.total) >= 1, newtab.total);
   const panel = await visit(`${ui}/panel.html`, "panel");
