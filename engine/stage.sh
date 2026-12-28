@@ -59,8 +59,19 @@ gn gen "out/$out"
 cat "out/$out/args.gn"
 df -h .
 
+# Oxbow's own C++ files first, so a mistake there shows within the first stage
+# and not hours later.
+end=$((SECONDS + minutes * 60))
+mapfile -t ours < <(sed -n 's|^+++ b/\(.*\.cc\)$|../../\1^|p' "$here"/*.patch | sort -u)
 status=0
-timeout -s INT "${minutes}m" ninja -k 0 -C "out/$out" cefclient chrome_sandbox \
+timeout -s INT "${minutes}m" ninja -k 0 -C "out/$out" "${ours[@]}" > "$work/ours.log" 2>&1 || status=$?
+if [[ $status -ne 0 && $status -ne 124 ]]; then
+  grep -A60 FAILED "$work/ours.log" | head -300 || tail -80 "$work/ours.log"
+  exit 1
+fi
+
+status=0
+timeout -s INT "$((end > SECONDS ? end - SECONDS : 1))s" ninja -k 0 -C "out/$out" cefclient chrome_sandbox \
   > "$work/ninja.log" 2>&1 || status=$?
 grep -E '^\[|FAILED|error:' "$work/ninja.log" | tail -20 || true
 if [[ $status -eq 0 ]]; then

@@ -55,7 +55,7 @@ jobs:
         id: compile
         if: '!steps.look.outputs.done'
         run: |
-          engine/stage.sh x64 "$WORK" 240
+          engine/stage.sh x64 "$WORK" 270
           if [ -d "$WORK/engine" ]; then
             tar -C "$WORK" -I 'zstd -T0 -12' -cf "$WORK/engine.tar.zst" engine
             echo finished=1 >> "$GITHUB_OUTPUT"
