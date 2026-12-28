@@ -4,7 +4,7 @@ name: android-try
 on:
   push:
     branches: [android]
-    paths: ['android/tests/device.mjs', 'android/tests/emulator.sh', '.github/workflows/android-try.yml']
+    paths: ['android/tests/device.mjs', 'android/tests/emulator.sh', 'android/files/chrome/browser/resources/**', '.github/workflows/android-try.yml']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,9 @@ jobs:
           base=https://storage.googleapis.com/chromium-browser-snapshots/AndroidDesktop_x64
           curl -sSfo c.zip $base/1782746/chrome-android-desktop.zip
           unzip -jq c.zip '*/ChromePublic.apk' && rm c.zip
+      - run: which convert || sudo apt-get install -y imagemagick
       - run: android/tests/emulator.sh node android/tests/device.mjs ChromePublic.apk shots --chromium
+        env: { SHOTS_IN_LOG: 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots, path: shots }

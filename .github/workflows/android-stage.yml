@@ -31,6 +31,10 @@ jobs:
             last=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME_RUN/artifacts?per_page=100" --jq '.artifacts[]|select(.expired|not).name' | grep '^out-${{ inputs.cpu }}-' | sort -V | tail -1)
             echo "run=$RESUME_RUN" >> "$GITHUB_OUTPUT"; echo "name=$last" >> "$GITHUB_OUTPUT"
           fi
+      # Before making room, which removes the Android tools of the machine.
+      - name: Shields
+        if: '!steps.look.outputs.done'
+        run: android/shields.sh ${{ inputs.cpu }} target/liboxbow_shields.so
       - name: Make room
         if: '!steps.look.outputs.done'
         run: |

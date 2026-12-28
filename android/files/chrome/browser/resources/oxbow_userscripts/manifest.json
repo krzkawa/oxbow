@@ -7,7 +7,7 @@
   "minimum_chrome_version": "135",
   "permissions": [
     "userScripts", "storage", "unlimitedStorage", "tabs", "alarms",
-    "notifications", "declarativeNetRequestWithHostAccess"
+    "notifications", "webNavigation", "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "worker.js", "type": "module" },

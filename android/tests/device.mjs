@@ -4,7 +4,7 @@
 // loaded from this repository, and Oxbow's own features are left out.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -31,7 +31,7 @@ document.documentElement.dataset.userscript = GM_getValue("n");
 const server = createServer((req, res) => {
   const script = req.url.endsWith(".user.js");
   res.setHeader("content-type", script ? "text/javascript" : "text/html");
-  res.end(script ? SCRIPT : "<!doctype html><meta name=viewport content='width=device-width'><title>Test</title><h1>Test page</h1>");
+  res.end(script ? SCRIPT : "<!doctype html><meta name=viewport content='width=device-width'><title>Test</title><h1>Test page</h1><a href=/test.user.js>Script</a>");
 }).listen(PORT);
 
 const failures = [];
@@ -110,9 +110,18 @@ try {
       await sleep(3000);
       shot("extensions");
     }
+    // Once from a link on a page, once as if from another app.
+    open(`${page}link`);
+    await onPage("document.querySelector('a').click()", "/link");
+    const ready = () => until("the install page", () => onPage("document.getElementById('about')?.hidden === false", "install.html")).catch(async (e) => {
+      shot("install-failed");
+      throw new Error(`${e.message}: ${await onPage("location.href + document.documentElement.outerHTML.slice(0, 800)", "install.html")}`);
+    });
+    await ready();
+    await onPage("history.back()", "install.html");
+    await sleep(2000);
     open(`${page}test.user.js`);
-    await tab("install.html");
-    await until("the install button", () => onPage("!document.getElementById('about').hidden", "install.html"));
+    await ready();
     shot("userscript-install");
     await onPage("document.getElementById('install').click()", "install.html");
     await tab("manage.html");
@@ -145,5 +154,12 @@ try {
   shot("end");
   writeFileSync(join(shots, "logcat.txt"), adb("logcat", "-d"));
   server.close();
+}
+if (process.env.SHOTS_IN_LOG) {
+  // Lets the pictures be looked at where artifacts can't be downloaded.
+  for (const file of readdirSync(shots).filter((f) => f.endsWith(".png"))) {
+    const small = execFileSync("convert", [join(shots, file), "-resize", "400x", "-quality", "60", "jpg:-"]);
+    console.log(`SHOT ${file} ${small.toString("base64")}`);
+  }
 }
 if (failures.length) process.exit(1);

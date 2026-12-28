@@ -46,15 +46,8 @@ find . -path ./out -prune -o \( -type f -o -type l \) -exec touch -h -d '2020-01
 stamp=$(git -C "$here" log -1 --format=%cI -- patches files ../crates/shields ../crates/shields-android)
 "$here/apply.sh" "$PWD" "$stamp"
 
-# Shields. Chromium's build only packs the finished library.
-case $cpu in arm64) triple=aarch64-linux-android ;; x64) triple=x86_64-linux-android ;; esac
-rustup target add $triple
-clang=$(ls -d "$PWD"/third_party/android_toolchain/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin)/${triple}29-clang
-var=CARGO_TARGET_$(tr 'a-z-' 'A-Z_' <<< $triple)
-export "${var}_LINKER=$clang" "${var}_RUSTFLAGS=-Clink-arg=-Wl,-z,max-page-size=16384,-soname,liboxbow_shields.so"
-cargo build --manifest-path "$here/../Cargo.toml" --target-dir "$work/cargo" --release --locked -p oxbow-shields-android --target $triple
-mkdir -p oxbow
-cp "$work/cargo/$triple/release/liboxbow_shields.so" oxbow/
+# Built by android/shields.sh. Chromium's build only packs it.
+install -D "$here/../target/liboxbow_shields.so" oxbow/liboxbow_shields.so
 touch -d "$stamp" oxbow/liboxbow_shields.so
 
 if [ -f "$work/out.tar.zst" ]; then

@@ -96,6 +96,17 @@ async function start() {
 chrome.runtime.onInstalled.addListener(start);
 chrome.runtime.onStartup.addListener(start);
 
+// A link opened from another app has no website behind it, so the browser
+// refuses the redirect to the install page. Open that page directly then.
+chrome.webNavigation.onErrorOccurred.addListener(
+  ({ frameId, tabId, url, error }) => {
+    const page = chrome.runtime.getURL("install.html?url=");
+    if (frameId !== 0 || error !== "net::ERR_BLOCKED_BY_CLIENT") return;
+    chrome.tabs.update(tabId, { url: url.startsWith(page) ? url : page + url });
+  },
+  { url: [{ urlPrefix: chrome.runtime.getURL("install.html?url=") }, { urlMatches: "^https?://[^?#]+\\.user\\.js(\\?.*)?$" }] },
+);
+
 chrome.storage.local.onChanged.addListener((changes) => {
   for (const [key, change] of Object.entries(changes)) {
     const id = key.slice(key.indexOf(":") + 1);
