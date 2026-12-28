@@ -15,7 +15,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 
 . "$here/engine.env"
 
-export GN_DEFINES="is_official_build=true"
+# The sysroot is a fixed old Debian, so the engine also runs on older systems.
+export GN_DEFINES="is_official_build=true use_sysroot=true"
 curl -fsSL -o "$work/automate-git.py" \
   "https://raw.githubusercontent.com/chromiumembedded/cef/$checkout/tools/automate/automate-git.py"
 

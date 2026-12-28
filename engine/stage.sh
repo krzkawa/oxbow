@@ -16,7 +16,7 @@ export LC_ALL=C PATH="$work/depot_tools:$PATH"
 # on it, which need far more memory than these machines have.
 out=Release_GN_$arch
 export GN_OUT_CONFIGS=$out
-export GN_DEFINES="is_official_build=true use_thin_lto=false is_cfi=false chrome_pgo_phase=0 symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_siso=false use_remoteexec=false treat_warnings_as_errors=false"
+export GN_DEFINES="is_official_build=true use_sysroot=true use_thin_lto=false is_cfi=false chrome_pgo_phase=0 symbol_level=0 blink_symbol_level=0 v8_symbol_level=0 use_siso=false use_remoteexec=false treat_warnings_as_errors=false"
 
 curl -fsSL --retry 5 -o automate-git.py \
   "https://raw.githubusercontent.com/chromiumembedded/cef/$checkout/tools/automate/automate-git.py"
