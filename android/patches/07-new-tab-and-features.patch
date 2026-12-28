@@ -95,3 +95,32 @@ index aea481e..2ca2d05 100644
      }
  
      /** Returns true if extensions can override pages in incognito mode for incognito mode. */
+diff --git a/extensions/browser/extension_navigation_throttle.cc b/extensions/browser/extension_navigation_throttle.cc
+index 97c848c..dbe481b 100644
+--- a/extensions/browser/extension_navigation_throttle.cc
++++ b/extensions/browser/extension_navigation_throttle.cc
+@@ -11,6 +11,7 @@
+ #include "base/metrics/histogram_functions.h"
+ #include "components/guest_view/buildflags/buildflags.h"
+ #include "content/public/browser/browser_thread.h"
++#include "content/public/browser/navigation_entry.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/navigation_throttle.h"
+ #include "content/public/browser/render_frame_host.h"
+@@ -356,6 +357,16 @@ ExtensionNavigationThrottle::WillStartOrRedirectRequest() {
+     }
+   }
+ 
++  // The new tab page of an extension. Restored tabs come with an opaque
++  // initiator, although nobody but the user can have opened this address: web
++  // pages can't navigate to chrome:// URLs.
++  if (navigation_handle()->IsInPrimaryMainFrame()) {
++    content::NavigationEntry* entry = navigation_handle()->GetNavigationEntry();
++    if (entry && entry->GetVirtualURL() == "chrome://newtab/") {
++      return content::NavigationThrottle::PROCEED;
++    }
++  }
++
+   // Automatically trusted navigation:
+   // * Browser-initiated navigations without an initiator origin happen when a
+   //   user directly triggers a navigation (e.g. using the omnibox, or the

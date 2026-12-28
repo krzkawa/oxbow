@@ -175,7 +175,7 @@ try {
         adb("shell", "am", "start", "-n", `${app}/com.google.android.apps.chrome.Main`, "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER");
         await sleep(15000);
         shot(name);
-        await tab("chrome://newtab");
+        await until("the page", () => onPage("document.getElementById('clock')?.textContent", "chrome://newtab"));
         assert.ok(find("New tab"), "no bottom bar");
       }
     });
