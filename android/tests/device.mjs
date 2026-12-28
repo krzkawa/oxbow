@@ -182,7 +182,9 @@ try {
   }
 } finally {
   shot("end");
-  writeFileSync(join(shots, "logcat.txt"), adb("logcat", "-d"));
+  const log = adb("logcat", "-d", "-b", "main,crash,system");
+  writeFileSync(join(shots, "logcat.txt"), log);
+  if (failures.length) console.log(log.split("\n").filter((l) => / E AndroidRuntime| F |ANR in|chromium: .*(ERROR|FATAL)|Process .*oxbow.* (died|crash)|cr_.*(Crash|Exception)/.test(l)).slice(-150).join("\n"));
   server.close();
 }
 if (process.env.SHOTS_IN_LOG) {
