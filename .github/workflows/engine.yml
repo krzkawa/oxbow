@@ -4,7 +4,7 @@ name: engine
 on:
   push:
     branches: [engine]
-    paths: ['engine/**', '.github/workflows/engine.yml', '.github/workflows/engine-arch.yml', '.github/workflows/engine-stage.yml']
+    paths: ['engine/**', '!engine/stage.py', '.github/workflows/engine.yml', '.github/workflows/engine-arch.yml', '.github/workflows/engine-stage.yml']
 permissions:
   contents: read
   actions: read
