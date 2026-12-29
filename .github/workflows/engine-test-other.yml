@@ -1,0 +1,75 @@
+# Packs Oxbow with its own Windows and macOS engines and tests it, with the
+# newest finished engine for each.
+name: engine-test-other
+on:
+  push:
+    branches: [engine]
+    paths: ['.github/workflows/engine-test-other.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-2025 }
+          - { name: windows-arm64, os: windows-11-arm }
+          - { name: macos-x64, os: macos-15-intel }
+          - { name: macos-arm64, os: macos-15 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    env:
+      CEF_PATH: ${{ github.workspace }}/engine-built/engine
+      OXBOW_TEST_ENGINE: 1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the engine
+        id: engine
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=engine-${{ matrix.name }}&per_page=100" \
+            --jq '[.artifacts[]|select(.expired|not)]|max_by(.created_at).workflow_run.id // empty')
+          [ -n "$run" ] || { echo "no finished engine yet"; exit 1; }
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-${{ matrix.name }}
+          path: engine-built
+          run-id: ${{ steps.engine.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: |
+          which zstd || choco install -y zstandard || brew install zstd
+          zstd -dc engine-built/engine.tar.zst | tar -C engine-built -xf -
+          ls engine-built/engine
+      - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
+      - run: cargo run --release -p oxbow-rename -- "$CEF_PATH"
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          bundle-cef-app oxbow -o dist --release
+          rm dist/oxbow.pdb
+          # Fails if the stock engine was packed instead of ours.
+          cmp dist/libcef.dll "$CEF_PATH/libcef.dll"
+          node tests/smoke.mjs dist/oxbow.exe
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: 3
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CARGO_PROFILE_DEV_DEBUG_ASSERTIONS: false
+        run: |
+          bundle-cef-app oxbow -o dist -i dev.oxbow.browser -d Oxbow
+          lib='Chromium Embedded Framework.framework/Chromium Embedded Framework'
+          # Checked before signing, which changes the file.
+          cmp "dist/oxbow.app/Contents/Frameworks/$lib" "$CEF_PATH/$lib"
+          codesign --force --deep --sign - dist/oxbow.app
+          node tests/smoke.mjs dist/oxbow.app/Contents/MacOS/oxbow
+      - run: tar -czf oxbow-${{ matrix.name }}.tar.gz dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oxbow-${{ matrix.name }}
+          path: oxbow-${{ matrix.name }}.tar.gz
