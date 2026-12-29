@@ -1,0 +1,59 @@
+diff --git a/dom/url/urlhelper.rs b/dom/url/urlhelper.rs
+index 12dc8ee..7ac4e8f 100644
+--- a/dom/url/urlhelper.rs
++++ b/dom/url/urlhelper.rs
+@@ -15,7 +15,8 @@ pub(crate) struct UrlHelper;
+ #[expect(non_snake_case)]
+ impl UrlHelper {
+     pub(crate) fn Origin(url: &ServoUrl) -> USVString {
+-        USVString(quirks::origin(url.as_url()))
++        // Oxbow patch: goes through Servo's origin, which knows chrome-extension: URLs.
++        USVString(url.origin().ascii_serialization().into_owned())
+     }
+     pub(crate) fn Href(url: &ServoUrl) -> USVString {
+         USVString(quirks::href(url.as_url()).to_owned())
+diff --git a/event_loop/script_thread.rs b/event_loop/script_thread.rs
+index be62025..93aa390 100644
+--- a/event_loop/script_thread.rs
++++ b/event_loop/script_thread.rs
+@@ -381,6 +381,11 @@ pub struct ScriptThread {
+     #[no_trace]
+     shared_style_locks: SharedRwLocks,
+ 
++    /// Oxbow patch: which user content belongs to each `WebView`, so that iframes created by
++    /// script get it too.
++    #[no_trace]
++    user_content_manager_for_webview: RefCell<FxHashMap<WebViewId, UserContentManagerId>>,
++
+     /// A map from [`UserContentManagerId`] to its [`UserContents`]. This is initialized
+     /// with a copy of the map in constellation (via the `InitialScriptState`). After that,
+     /// the constellation forwards any mutations to this `ScriptThread` using messages.
+@@ -1007,6 +1012,7 @@ impl ScriptThread {
+                     unminify_css: opts.unminify_css,
+                     shared_style_locks,
+                     user_contents_for_manager_id: RefCell::new(user_contents_for_manager_id),
++                    user_content_manager_for_webview: Default::default(),
+                     player_context: state.player_context,
+                     pipeline_to_node_ids: Default::default(),
+                     is_user_interacting: Rc::new(Cell::new(false)),
+@@ -3527,8 +3533,18 @@ impl ScriptThread {
+             font_resolver,
+         );
+ 
+-        let (user_contents, user_stylesheets) = incomplete
+-            .user_content_manager_id
++        // Oxbow patch: iframes start without a manager; use the one of their `WebView`.
++        let user_content_manager_id = {
++            let mut known = self.user_content_manager_for_webview.borrow_mut();
++            match incomplete.user_content_manager_id {
++                Some(id) => {
++                    known.insert(webview_id, id);
++                    Some(id)
++                },
++                None => known.get(&webview_id).copied(),
++            }
++        };
++        let (user_contents, user_stylesheets) = user_content_manager_id
+             .and_then(|user_content_manager_id| {
+                 self.user_contents_for_manager_id
+                     .borrow()

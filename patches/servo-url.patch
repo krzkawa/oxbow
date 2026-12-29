@@ -1,0 +1,92 @@
+diff --git a/extension.rs b/extension.rs
+new file mode 100644
+index 0000000..ccca966
+--- /dev/null
++++ b/extension.rs
+@@ -0,0 +1,28 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++//! Oxbow patch: `chrome-extension://` pages have a real (tuple) origin, and an
++//! extension's own pages may read from the hosts it holds permission for.
++
++use std::sync::OnceLock;
++
++use url::Url;
++
++pub const EXTENSION_SCHEME: &str = "chrome-extension";
++
++/// Answers "may this extension id read from this URL without CORS?".
++pub type HostAccess = fn(extension_id: &str, target: &Url) -> bool;
++
++static HOST_ACCESS: OnceLock<HostAccess> = OnceLock::new();
++
++/// Installed once by the embedder. Without it every extension is held to plain CORS.
++pub fn set_host_access(check: HostAccess) {
++    let _ = HOST_ACCESS.set(check);
++}
++
++pub fn has_host_access(extension_id: &str, target: &Url) -> bool {
++    HOST_ACCESS
++        .get()
++        .is_some_and(|check| check(extension_id, target))
++}
+diff --git a/lib.rs b/lib.rs
+index b0e3d3b..34ae794 100644
+--- a/lib.rs
++++ b/lib.rs
+@@ -7,6 +7,7 @@
+ #![crate_type = "rlib"]
+ 
+ pub mod encoding;
++pub mod extension;
+ pub mod origin;
+ 
+ use std::collections::hash_map::DefaultHasher;
+diff --git a/origin.rs b/origin.rs
+index 64a7214..bcc7605 100644
+--- a/origin.rs
++++ b/origin.rs
+@@ -10,6 +10,7 @@ use std::rc::Rc;
+ use malloc_size_of::malloc_size_of_is_0;
+ use malloc_size_of_derive::MallocSizeOf;
+ use serde::{Deserialize, Serialize};
++use crate::extension::EXTENSION_SCHEME;
+ use url::{Host, Origin, Url};
+ use uuid::Uuid;
+ 
+@@ -61,6 +62,13 @@ impl ImmutableOrigin {
+             return Self::new_opaque_for_file();
+         }
+ 
++        // Oxbow patch: extension pages are same origin with their own extension only.
++        if url.scheme() == EXTENSION_SCHEME &&
++            let Some(id) = url.host_str()
++        {
++            return Self::Tuple(EXTENSION_SCHEME.into(), Host::Domain(id.into()), 0);
++        }
++
+         match url.origin() {
+             Origin::Opaque(_) => ImmutableOrigin::new_opaque(),
+             Origin::Tuple(scheme, host, port) => ImmutableOrigin::Tuple(scheme, host, port),
+@@ -173,7 +181,7 @@ impl ImmutableOrigin {
+ 
+         if let ImmutableOrigin::Tuple(scheme, host, _) = self {
+             // 3. If origin’s scheme is either "https" or "wss", return "Potentially Trustworthy"
+-            if scheme == "https" || scheme == "wss" {
++            if scheme == "https" || scheme == "wss" || scheme == EXTENSION_SCHEME {
+                 return true;
+             }
+ 
+@@ -206,6 +214,10 @@ impl ImmutableOrigin {
+     pub fn ascii_serialization(&self) -> Cow<'_, str> {
+         match self {
+             ImmutableOrigin::Opaque(_) => Cow::Borrowed("null"),
++            // Oxbow patch: extension origins have no port to print.
++            ImmutableOrigin::Tuple(scheme, host, _) if scheme == EXTENSION_SCHEME => {
++                Cow::Owned(format!("{scheme}://{host}"))
++            },
+             ImmutableOrigin::Tuple(..) => {
+                 Cow::Owned(self.clone().into_url_origin().ascii_serialization())
+             },

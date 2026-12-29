@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3, "name": "__MSG_name__", "version": "1.0", "default_locale": "en",
+  "permissions": ["storage", "tabs", "scripting", "alarms", "declarativeNetRequest", "contextMenus", "webNavigation"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "sw.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Test MV3" },
+  "content_scripts": [
+    { "matches": ["http://127.0.0.1/*"], "js": ["a.js", "b.js"], "css": ["c.css"], "all_frames": true },
+    { "matches": ["http://nowhere.test/*"], "js": ["wrong.js"] }
+  ],
+  "declarative_net_request": { "rule_resources": [{ "id": "r", "enabled": true, "path": "rules.json" }] },
+  "web_accessible_resources": [{ "resources": ["open.txt"], "matches": ["http://127.0.0.1/*"] }]
+}

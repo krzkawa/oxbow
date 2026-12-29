@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>New Tab</title>
+<style>
+html, body { margin: 0; height: 100%; }
+body { background: linear-gradient(160deg, #1a1440, #3a1f5c 45%, #b6482f 100%); color: #fff; font: 15px system-ui, "DejaVu Sans", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
+#clock { font-size: 76px; font-weight: 300; letter-spacing: -2px; }
+form { width: min(560px, 80vw); }
+input { width: 100%; box-sizing: border-box; height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.25); background: rgba(10,10,25,.55); color: #fff; font: inherit; padding: 0 22px; outline: none; }
+p { opacity: .75; font-size: 13px; margin: 0; }
+</style>
+<div id="clock"></div>
+<form><input autofocus placeholder="Search or type an address"></form>
+<p>Oxbow on Servo, an experiment</p>
+<script>
+const tick = () => { document.getElementById('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+tick(); setInterval(tick, 5000);
+document.querySelector('form').onsubmit = (e) => { e.preventDefault(); oxbow('go', document.querySelector('input').value); };
+</script>

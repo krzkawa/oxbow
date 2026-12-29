@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><title>menu</title>
+<style>
+html, body { margin: 0; height: 100%; background: #262a3b; color: #eceef6; font: 13px system-ui, "DejaVu Sans", sans-serif; user-select: none; }
+body { padding: 5px 0; box-sizing: border-box; overflow-y: auto; }
+div { height: 28px; line-height: 28px; padding: 0 14px 0 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; position: relative; }
+div:hover { background: #ff7a3d; color: #1a0d05; }
+div.off { color: #7f849c; background: none; }
+div.on::before { content: "✓"; position: absolute; left: 9px; }
+hr { border: 0; height: 1px; margin: 4px 0; background: #40465f; }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', () => document.body.append(...(oxbow('menu') || []).map((item) => {
+  if (item.separator) return document.createElement('hr');
+  const row = document.createElement('div');
+  row.textContent = item.label;
+  row.className = item.disabled ? 'off' : item.checked ? 'on' : '';
+  if (!item.disabled) row.onclick = () => oxbow('pick', item.id);
+  return row;
+})));
+</script>
+<body></body>

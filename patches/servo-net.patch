@@ -1,0 +1,147 @@
+diff --git a/fetch/methods.rs b/fetch/methods.rs
+index 12b3b0b..81c9a76 100644
+--- a/fetch/methods.rs
++++ b/fetch/methods.rs
+@@ -41,6 +41,7 @@ use rustls_pki_types::CertificateDer;
+ use serde::{Deserialize, Serialize};
+ use servo_base::generic_channel::CallbackSetter;
+ use servo_base::id::PipelineId;
++use servo_url::extension::{EXTENSION_SCHEME, has_host_access};
+ use servo_url::{Host, ImmutableOrigin, ServoUrl};
+ use tokio::sync::Mutex as TokioMutex;
+ use tokio::sync::mpsc::{UnboundedReceiver as TokioReceiver, UnboundedSender as TokioSender};
+@@ -483,6 +484,7 @@ pub async fn main_fetch(
+             insecure_requests_policy
+         );
+     }
++    let is_extension_resource = request.current_url().scheme() == EXTENSION_SCHEME;
+     if let Some(csp_request) = csp_request.as_ref() {
+         // Step 7. If should request be blocked due to a bad port, should fetching request be blocked
+         // as mixed content, or should request be blocked by Content Security Policy returns blocked,
+@@ -496,11 +498,12 @@ pub async fn main_fetch(
+                 .expect("Always has a valid policy container"),
+         );
+ 
+-        if !violations.is_empty() {
++        if !violations.is_empty() && !is_extension_resource {
+             target.process_csp_violations(request, violations);
+         }
+ 
+-        if check_result == csp::CheckResult::Blocked {
++        // Oxbow patch: a page's CSP does not apply to resources of an installed extension.
++        if check_result == csp::CheckResult::Blocked && !is_extension_resource {
+             warn!("Request blocked by CSP");
+             response = Some(Response::network_error(NetworkError::ContentSecurityPolicy))
+         }
+@@ -547,17 +550,18 @@ pub async fn main_fetch(
+     // Step 11. If recursive is false, then run the remaining steps in parallel.
+     // Not applicable: see fetch_async.
+ 
+-    let current_url = request.current_url();
+-    let current_scheme = current_url.scheme();
+-
+     // Intercept the request and maybe override the response.
+-    context
+-        .request_interceptor
+-        .lock()
+-        .await
++    // Oxbow patch: do not hold the lock while the embedder decides. An extension may take
++    // a while to answer, and may itself need the network to do so.
++    let request_interceptor = context.request_interceptor.lock().await.clone();
++    request_interceptor
+         .intercept_request(request, &mut response, &fetch_params.timing_info)
+         .await;
+ 
++    // Oxbow patch: read these after the embedder had its chance to change the request.
++    let current_url = request.current_url();
++    let current_scheme = current_url.scheme();
++
+     let mut response = match response {
+         Some(response) => response,
+         // Step 12. If response is null, then set response to the result
+@@ -569,6 +573,14 @@ pub async fn main_fetch(
+                 false
+             };
+ 
++            let extension_has_host_access = matches!(
++                &request.origin,
++                Origin::Origin(origin) if origin.scheme() == Some(EXTENSION_SCHEME) &&
++                    origin.host().is_some_and(|host| {
++                        has_host_access(&host.to_string(), current_url.as_url())
++                    })
++            );
++
+             // fetchParams’s preloaded response candidate is non-null
+             if let Some((response, preload_id)) =
+                 fetch_params.preload_response_candidate.response().await
+@@ -584,6 +596,8 @@ pub async fn main_fetch(
+             // request's current URL's origin is same origin with request's origin, and request's
+             // response tainting is "basic"
+             else if (same_origin && request.response_tainting == ResponseTainting::Basic) ||
++                // Oxbow patch: extension pages read hosts they hold permission for.
++                extension_has_host_access ||
+                 // request's current URL's scheme is "data"
+                 current_scheme == "data" ||
+                 // Note: Although it is not part of the specification, we make an exception here
+@@ -711,6 +725,8 @@ pub async fn main_fetch(
+             should_be_blocked_due_to_mime_type(request.destination, &response.headers);
+         let should_replace_with_mixed_content = !response_is_network_error &&
+             should_response_be_blocked_as_mixed_content(request, &response, &context.protocols);
++        // Oxbow patch: as above, extension resources are exempt.
++        let csp_request = csp_request.filter(|_| request.current_url().scheme() != EXTENSION_SCHEME);
+         let should_replace_with_csp_error = csp_request.is_some_and(|csp_request| {
+             let (check_result, violations) = should_response_be_blocked_by_csp(
+                 &csp_request,
+diff --git a/request_interceptor.rs b/request_interceptor.rs
+index 2007202..7e5576c 100644
+--- a/request_interceptor.rs
++++ b/request_interceptor.rs
+@@ -5,13 +5,19 @@
+ use content_security_policy::Destination;
+ use embedder_traits::{GenericEmbedderProxy, WebResourceRequest, WebResourceResponseMsg};
+ use log::error;
++use net_traits::blob_url_store::UrlWithBlobClaim;
+ use net_traits::http_status::HttpStatus;
+ use net_traits::request::Request;
+ use net_traits::response::{Response, ResponseBody};
+ use net_traits::{NetworkError, ResourceFetchTimingContainer};
+ 
++use servo_url::ServoUrl;
++
+ use crate::embedder::NetToEmbedderMsg;
+ 
++/// Oxbow patch: marks an embedder response that edits the request rather than answering it.
++pub const CHANGE_REQUEST_HEADER: &str = "x-oxbow-change-request";
++
+ #[derive(Clone)]
+ pub struct RequestInterceptor {
+     embedder_proxy: GenericEmbedderProxy<NetToEmbedderMsg>,
+@@ -51,6 +57,28 @@ impl RequestInterceptor {
+         let mut accumulated_body = Vec::new();
+         while let Some(message) = receiver.recv().await {
+             match message {
++                WebResourceResponseMsg::Start(webresource_response)
++                    if webresource_response.headers.contains_key(CHANGE_REQUEST_HEADER) =>
++                {
++                    // Oxbow patch: change the request and carry on, instead of answering it.
++                    let url = ServoUrl::from(webresource_response.url);
++                    if url != request.url() {
++                        request.url_list.push(UrlWithBlobClaim::new(url, None));
++                        request.redirect_count += 1;
++                    }
++                    for (name, value) in &webresource_response.headers {
++                        if name == CHANGE_REQUEST_HEADER {
++                            continue;
++                        }
++                        // An empty value removes the header.
++                        if value.is_empty() {
++                            request.headers.remove(name);
++                        } else {
++                            request.headers.insert(name.clone(), value.clone());
++                        }
++                    }
++                    break;
++                },
+                 WebResourceResponseMsg::Start(webresource_response) => {
+                     let timing = timing_info.inner().clone();
+                     let mut response_override =

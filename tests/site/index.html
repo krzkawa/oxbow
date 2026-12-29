@@ -1,0 +1,19 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Test page</title>
+<h1 id="h">Hello from the page</h1><p>Content</p>
+<script>
+window.pageSecret = 'page'; window.results = {};
+window.leaked = typeof chrome;
+window.onmessage = (e) => { if (e.data.probe) window.results.probe = e.source === window; };
+const probe = (name, url) => fetch(url).then((r) => r.text()).then((t) => console.log(`PAGE ${name}=loaded:${t.trim()}`), () => console.log(`PAGE ${name}=blocked`));
+addEventListener('load', async () => {
+  await probe('dnrblock', '/ads/banner.txt');
+  await probe('dnrallow', '/ads/ok.txt');
+  await probe('dnrredirect', '/old.txt');
+  await probe('mv2block', '/tracker.txt');
+  await probe('mv2redirect', '/mv2old.txt');
+  await probe('dynamic', '/dynamic.txt');
+  console.log('PAGE chrome=' + window.leaked);
+  console.log('PAGE leaks=' + ['extGlobal', 'implicitLeak'].filter((k) => k in window));
+});
+</script>
+<iframe src="/frame.html" width="300" height="60"></iframe>

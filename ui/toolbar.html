@@ -1,0 +1,80 @@
+<!DOCTYPE html><meta charset="utf-8"><title>toolbar</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 84px; overflow: hidden; background: #14161f; color: #e8e9f0; font: 13px system-ui, "DejaVu Sans", sans-serif; user-select: none; }
+#tabs { display: flex; height: 38px; padding: 6px 8px 0; gap: 4px; }
+.tab { flex: 0 1 220px; min-width: 40px; display: flex; align-items: center; padding: 0 6px 0 12px; border-radius: 9px; background: transparent; color: #a9adc2; }
+.tab:hover { background: #1f2230; }
+.tab.on { background: #2b2f42; color: #fff; }
+.tab span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tab b { width: 20px; text-align: center; font-weight: normal; border-radius: 5px; }
+.tab b:hover { background: #454a63; }
+button { border: 0; background: transparent; color: inherit; font: inherit; border-radius: 8px; padding: 0; height: 32px; min-width: 32px; position: relative; }
+button:hover { background: #2b2f42; }
+button:disabled { opacity: .35; }
+#bar { display: flex; align-items: center; height: 46px; padding: 0 8px; gap: 4px; background: #1b1e2a; }
+svg { vertical-align: middle; }
+#address { flex: 1; height: 32px; border: 1px solid #353a50; border-radius: 10px; background: #10121a; color: #f2f3f8; padding: 0 12px; font: inherit; outline: none; }
+#address:focus { border-color: #ff7a3d; }
+#extensions { display: flex; gap: 2px; }
+#extensions img { width: 18px; height: 18px; vertical-align: middle; }
+.badge { position: absolute; right: 0; bottom: 1px; font-size: 9px; line-height: 12px; padding: 0 3px; border-radius: 4px; background: #5a6078; color: #fff; }
+#dialog { display: none; position: absolute; inset: 0; background: #262a3b; align-items: center; gap: 10px; padding: 0 16px; }
+#dialog span { flex: 1; max-height: 80px; overflow: hidden; white-space: pre-wrap; }
+#dialog input { flex: 1; height: 30px; border-radius: 8px; border: 1px solid #4b5170; background: #10121a; color: #fff; padding: 0 8px; }
+#dialog button { background: #ff7a3d; color: #1a0d05; padding: 0 16px; }
+#dialog #no { background: #3a3f57; color: #fff; }
+</style>
+<div id="tabs"></div>
+<div id="bar">
+  <button id="back" title="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d5d8e6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+  <button id="forward" title="Forward"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d5d8e6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  <button id="reload" title="Reload"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d5d8e6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button>
+  <input id="address" spellcheck="false" placeholder="Search or type an address">
+  <div id="extensions"></div>
+  <button id="manage" title="Extensions"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#d5d8e6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v4h5v6h-4v6H4V9h5z"/></svg></button>
+</div>
+<div id="dialog"><span></span><input><button id="yes">OK</button><button id="no">Cancel</button></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = {}, shownUrl;
+const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+window.update = (next) => {
+  state = next;
+  $('tabs').replaceChildren(...state.tabs.map((tab) => {
+    const close = make('b', { textContent: '×' });
+    const row = make('div', { className: 'tab' + (tab.active ? ' on' : ''), title: tab.title }, make('span', { textContent: tab.url === 'oxbow://newtab/' ? 'New Tab' : tab.title }), close);
+    row.onclick = (e) => oxbow(e.target === close ? 'close' : 'activate', tab.id);
+    return row;
+  }), make('button', { textContent: '+', title: 'New tab', onclick: () => oxbow('newtab') }));
+  const active = state.tabs.find((t) => t.active);
+  const url = !active || active.url === 'oxbow://newtab/' ? '' : active.url;
+  if (document.activeElement !== $('address') || shownUrl !== url) $('address').value = url;
+  shownUrl = url;
+  $('back').disabled = !state.back;
+  $('forward').disabled = !state.forward;
+  $('extensions').replaceChildren(...state.extensions.map((x) => {
+    const b = make('button', { title: x.title, disabled: x.disabled, onclick: () => oxbow('action', x.id) },
+      x.icon ? make('img', { src: x.icon }) : make('span', { textContent: x.title[0] }));
+    if (x.badge) { const s = make('span', { className: 'badge', textContent: x.badge }); if (x.badgeColor) s.style.background = x.badgeColor; b.append(s); }
+    return b;
+  }));
+  const d = state.dialog;
+  $('dialog').style.display = d ? 'flex' : 'none';
+  if (d) {
+    $('dialog').querySelector('span').textContent = `${active ? new URL(active.url).host || active.url : ''} says: ${d.message}`;
+    const input = $('dialog').querySelector('input');
+    input.style.display = d.kind === 'prompt' ? '' : 'none';
+    input.value = d.value ?? '';
+    $('no').style.display = d.kind === 'alert' ? 'none' : '';
+  }
+};
+window.focusAddress = () => { $('address').focus(); $('address').select(); };
+$('address').addEventListener('focus', () => $('address').select());
+$('address').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const t = $('address').value; $('address').blur(); oxbow('go', t); } });
+for (const id of ['back', 'forward', 'reload', 'manage']) $(id).onclick = () => oxbow(id);
+$('yes').onclick = () => oxbow('dialog', true, $('dialog').querySelector('input').value);
+$('no').onclick = () => oxbow('dialog', false);
+addEventListener('mousedown', (e) => { if (!e.target.closest('#extensions')) oxbow('blur'); });
+update(oxbow('state'));
+</script>

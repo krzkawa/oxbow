@@ -1,0 +1,42 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Extensions</title>
+<style>
+body { margin: 0; background: #14161f; color: #e8e9f0; font: 14px system-ui, "DejaVu Sans", sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 32px 20px; }
+h1 { font-weight: 600; font-size: 24px; margin: 0 0 18px; }
+form { display: flex; gap: 8px; margin-bottom: 8px; }
+input { flex: 1; height: 36px; border-radius: 9px; border: 1px solid #353a50; background: #10121a; color: #fff; padding: 0 12px; font: inherit; }
+button { height: 36px; border: 0; border-radius: 9px; background: #2f3449; color: #fff; padding: 0 16px; font: inherit; }
+form button { background: #ff7a3d; color: #1a0d05; }
+#error { color: #ff9b8a; min-height: 20px; margin: 0 0 12px; }
+.card { display: flex; gap: 14px; align-items: flex-start; background: #1d2130; border-radius: 12px; padding: 16px; margin-bottom: 10px; }
+.card img { width: 36px; height: 36px; }
+.card div { flex: 1; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0 0 4px; }
+.card p { margin: 0 0 4px; color: #a9adc2; font-size: 13px; overflow-wrap: anywhere; }
+.card .warn { color: #ffc27a; }
+.off { opacity: .55; }
+</style>
+<main><h1>Extensions</h1>
+<form><input placeholder="Folder of an unpacked extension, or a .crx or .zip file"><button>Add</button></form>
+<p id="error"></p><section></section></main>
+<script>
+const make = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const show = () => document.querySelector('section').replaceChildren(...oxbow('extensions').map((x) => {
+  const facts = [x.version && `Version ${x.version}`, x.manifestVersion && `Manifest V${x.manifestVersion}`, x.rules && `${x.rules} blocking rules`, x.id].filter(Boolean).join(' · ');
+  const text = make('div', {}, make('h2', { textContent: x.name }), make('p', { textContent: x.description || '' }), make('p', { textContent: facts }));
+  if (x.missing.length) text.append(make('p', { className: 'warn', textContent: `Asked for parts we do not have yet: ${x.missing.join(', ')}` }));
+  const card = make('div', { className: 'card' + (x.enabled ? '' : ' off') });
+  if (x.icon) card.append(make('img', { src: x.icon }));
+  card.append(text);
+  if (x.options) card.append(make('button', { textContent: 'Options', onclick: () => oxbow('options', x.id) }));
+  card.append(make('button', { textContent: x.enabled ? 'Turn off' : 'Turn on', onclick: () => { oxbow('enable', x.id, !x.enabled); show(); } }));
+  return card;
+}));
+document.querySelector('form').onsubmit = (e) => {
+  e.preventDefault();
+  const error = document.getElementById('error');
+  error.textContent = '';
+  try { oxbow('add', document.querySelector('input').value.trim()); show(); } catch (x) { error.textContent = x.message; }
+};
+show();
+</script>
