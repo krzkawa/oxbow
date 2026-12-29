@@ -1,0 +1,93 @@
+# One stage of the engine build on Windows or macOS, see engine/stage.py.
+name: engine-other-stage
+on:
+  workflow_call:
+    inputs:
+      stage: { type: number, required: true }
+      os: { type: string, required: true }
+      arch: { type: string, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ${{ inputs.os == 'windows' && 'windows-2025' || 'macos-26' }}
+    timeout-minutes: 358
+    defaults: { run: { shell: bash } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # A short path, because Windows limits how long they get.
+      WORK: ${{ inputs.os == 'windows' && 'D:/o' || '/Users/runner/o' }}
+      THIS: ${{ inputs.os }}-${{ inputs.arch }}
+    steps:
+      - run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git config --global core.filemode false
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Look for finished work
+        id: look
+        run: |
+          . engine/engine.env
+          names() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?per_page=100" --jq '.artifacts[]|select(.expired|not).name'; }
+          here=$(names "$GITHUB_RUN_ID")
+          prev=engine-out-$THIS-$((${{ inputs.stage }} - 1))
+          if grep -qx "engine-$THIS" <<< "$here"; then
+            echo done=1 >> "$GITHUB_OUTPUT"
+          elif grep -qx "$prev" <<< "$here"; then
+            echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"; echo "name=$prev" >> "$GITHUB_OUTPUT"
+          elif [ ${{ inputs.stage }} = 1 ] && [ -n "$RESUME_OTHER" ]; then
+            last=$(names "$RESUME_OTHER" | grep "^engine-out-$THIS-" | sort -V | tail -1 || true)
+            echo "run=$RESUME_OTHER" >> "$GITHUB_OUTPUT"; echo "name=$last" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Make room (macOS)
+        if: "!steps.look.outputs.done && inputs.os == 'macos'"
+        run: |
+          keep=$(cd "$(xcode-select -p)/../.." && pwd -P)
+          for x in /Applications/Xcode*.app; do [ "$(cd "$x" && pwd -P)" = "$keep" ] || sudo rm -rf "$x"; done
+          sudo rm -rf ~/Library/Android /Library/Developer/CoreSimulator ~/hostedtoolcache/CodeQL
+          sudo mdutil -a -i off > /dev/null || true
+          # Xcode 26 ships Apple's shader compiler separately.
+          xcodebuild -downloadComponent MetalToolchain || true
+          df -h /System/Volumes/Data; xcodebuild -version
+      - name: Windows SDK
+        if: "!steps.look.outputs.done && inputs.os == 'windows'"
+        shell: powershell
+        run: |
+          Add-MpPreference -ExclusionPath D:\o -ErrorAction SilentlyContinue
+          winget install --id Microsoft.WindowsSDK.10.0.28000 -e --accept-source-agreements --accept-package-agreements --disable-interactivity --override "/features + /quiet /norestart"
+          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" | Select-Object Name
+          if (-not (Test-Path "C:\Program Files (x86)\Windows Kits\10\Include\10.0.28000.0")) { exit 1 }
+          exit 0
+      - uses: actions/download-artifact@v4
+        if: '!steps.look.outputs.done && steps.look.outputs.name'
+        with:
+          name: ${{ steps.look.outputs.name }}
+          run-id: ${{ steps.look.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ env.WORK }}
+      - name: Compile
+        id: compile
+        if: '!steps.look.outputs.done'
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -u engine/stage.py ${{ inputs.arch }} "$WORK" 260
+          if [ -d "$WORK/engine" ]; then
+            cd "$WORK" && tar -cf - engine | zstd -T0 -12 -q -o engine.tar.zst
+            echo finished=1 >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: '!cancelled() && !steps.look.outputs.done'
+        with:
+          name: engine-out-${{ env.THIS }}-${{ inputs.stage }}
+          path: ${{ env.WORK }}/out.tar.zst
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: steps.compile.outputs.finished
+        with:
+          name: engine-${{ env.THIS }}
+          path: ${{ env.WORK }}/engine.tar.zst
+          compression-level: 0

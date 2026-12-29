@@ -1,0 +1,21 @@
+# Builds Oxbow's own engine for Windows and macOS on GitHub's free machines.
+name: engine-other
+on:
+  push:
+    branches: [engine]
+    paths: ['engine/stage.py', '.github/workflows/engine-other*.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: engine-other
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows, macos]
+        arch: [x64, arm64]
+    name: ${{ matrix.os }}-${{ matrix.arch }}
+    uses: ./.github/workflows/engine-other-chain.yml
+    with: { os: '${{ matrix.os }}', arch: '${{ matrix.arch }}' }

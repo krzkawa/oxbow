@@ -1,0 +1,38 @@
+# The whole chain of stages for one chip on Windows or macOS.
+name: engine-other-chain
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      arch: { type: string, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  s1:
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 1, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s2:
+    needs: s1
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 2, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s3:
+    needs: s2
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 3, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s4:
+    needs: s3
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 4, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s5:
+    needs: s4
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 5, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s6:
+    needs: s5
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 6, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
+  s7:
+    needs: s6
+    uses: ./.github/workflows/engine-other-stage.yml
+    with: { stage: 7, os: '${{ inputs.os }}', arch: '${{ inputs.arch }}' }
