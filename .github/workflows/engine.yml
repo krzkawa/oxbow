@@ -16,29 +16,4 @@ jobs:
   s3: { needs: s2, uses: ./.github/workflows/engine-stage.yml, with: { stage: 3 } }
   s4: { needs: s3, uses: ./.github/workflows/engine-stage.yml, with: { stage: 4 } }
   s5: { needs: s4, uses: ./.github/workflows/engine-stage.yml, with: { stage: 5 } }
-  test:
-    needs: s5
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      CEF_PATH: ${{ github.workspace }}/engine-built/engine
-      OXBOW_TEST_ENGINE: 1
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: engine-linux-x64, path: engine-built }
-      - run: tar -C engine-built -I zstd -xf engine-built/engine.tar.zst
-      - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
-      - name: Package and test
-        run: |
-          cargo run --release -p oxbow-rename -- "$CEF_PATH"
-          LD_LIBRARY_PATH=$CEF_PATH bundle-cef-app oxbow -o dist --release
-          # Fails if the stock engine was packed instead of ours.
-          cmp dist/libcef.so "$CEF_PATH/libcef.so"
-          strip dist/oxbow
-          # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a node tests/smoke.mjs dist/oxbow
-      - run: tar -czf oxbow-linux-x64.tar.gz -C dist .
-      - uses: actions/upload-artifact@v4
-        with: { name: oxbow-linux-x64, path: oxbow-linux-x64.tar.gz }
+  test: { needs: s5, uses: ./.github/workflows/engine-test.yml, with: { run: '${{ github.run_id }}' } }

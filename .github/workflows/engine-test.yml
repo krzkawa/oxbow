@@ -1,0 +1,51 @@
+# Packs Oxbow with its own engine and tests it. The engine workflow runs this
+# after compiling; a push that leaves the engine alone reuses the newest one.
+name: engine-test
+on:
+  workflow_call:
+    inputs:
+      run: { type: string, required: true }
+  push:
+    branches: [engine]
+    paths: ['crates/**', 'tests/**', 'Cargo.*', '.github/workflows/engine-test.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CEF_PATH: ${{ github.workspace }}/engine-built/engine
+      OXBOW_TEST_ENGINE: 1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the engine
+        id: engine
+        run: |
+          run='${{ inputs.run }}'
+          [ -n "$run" ] || run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=engine-linux-x64&per_page=100" \
+            --jq '[.artifacts[]|select(.expired|not)]|max_by(.created_at).workflow_run.id')
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-linux-x64
+          path: engine-built
+          run-id: ${{ steps.engine.outputs.run }}
+          github-token: ${{ github.token }}
+      - run: tar -C engine-built -I zstd -xf engine-built/engine.tar.zst
+      - run: cargo install cef --version 158.1.1 --locked --bin bundle-cef-app
+      - name: Package and test
+        run: |
+          cargo run --release -p oxbow-rename -- "$CEF_PATH"
+          LD_LIBRARY_PATH=$CEF_PATH bundle-cef-app oxbow -o dist --release
+          # Fails if the stock engine was packed instead of ours.
+          cmp dist/libcef.so "$CEF_PATH/libcef.so"
+          strip dist/oxbow
+          # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node tests/smoke.mjs dist/oxbow
+      - run: tar -czf oxbow-linux-x64.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with: { name: oxbow-linux-x64, path: oxbow-linux-x64.tar.gz }
