@@ -50,6 +50,9 @@ jobs:
           # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a node tests/smoke.mjs dist/oxbow
+      - run: |
+          which import || (sudo apt-get update && sudo apt-get install -y imagemagick) > /dev/null
+          xvfb-run -a -s '-screen 0 1280x800x24' tests/toolbar.sh dist/oxbow
       - run: tar -czf oxbow-linux-${{ matrix.arch }}.tar.gz -C dist .
       - uses: actions/upload-artifact@v4
         with:
