@@ -33,6 +33,14 @@ src=$work/chromium/src
 "$src/build/install-build-deps.sh" --no-prompt --no-chromeos-fonts > deps.log 2>&1 ||
   { tail -50 deps.log; exit 1; }
 
+# System libraries for the chip that the engine is for.
+"$src/build/linux/sysroot_scripts/install-sysroot.py" --arch="$arch"
+strip=strip
+if [[ $arch == arm64 ]]; then
+  sudo apt-get install -y binutils-aarch64-linux-gnu > /dev/null
+  strip=aarch64-linux-gnu-strip
+fi
+
 # Applies CEF's own patches and writes the build files.
 (cd "$src/cef" && python3 tools/gclient_hook.py) > hook.log 2>&1 || { tail -60 hook.log; exit 1; }
 for patch in "$here"/*.patch; do git -C "$src" apply "$patch"; done
@@ -77,7 +85,7 @@ grep -E '^\[|FAILED|error:' "$work/ninja.log" | tail -20 || true
 if [[ $status -eq 0 ]]; then
   (cd cef/tools && python3 make_distrib.py --output-dir="$work/distrib" \
     --allow-partial --ninja-build --"$arch"-build --minimal --no-docs --no-archive --no-symbols)
-  strip --strip-unneeded "$work"/distrib/*_minimal/Release/*.so*
+  "$strip" --strip-unneeded "$work"/distrib/*_minimal/Release/*.so*
   "$here/pack.sh" "$work"/distrib/*_minimal "$work/engine"
 elif [[ $status -ne 124 ]]; then
   grep -A40 -m3 FAILED "$work/ninja.log" || tail -80 "$work/ninja.log"

@@ -4,6 +4,7 @@ on:
   workflow_call:
     inputs:
       stage: { type: number, required: true }
+      arch: { type: string, required: true }
 permissions:
   contents: read
   actions: read
@@ -23,13 +24,13 @@ jobs:
           . engine/engine.env
           names() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/artifacts?per_page=100" --jq '.artifacts[]|select(.expired|not).name'; }
           here=$(names "$GITHUB_RUN_ID")
-          prev=engine-out-x64-$((${{ inputs.stage }} - 1))
-          if grep -qx engine-linux-x64 <<< "$here"; then
+          prev=engine-out-${{ inputs.arch }}-$((${{ inputs.stage }} - 1))
+          if grep -qx engine-linux-${{ inputs.arch }} <<< "$here"; then
             echo done=1 >> "$GITHUB_OUTPUT"
           elif grep -qx "$prev" <<< "$here"; then
             echo "run=$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"; echo "name=$prev" >> "$GITHUB_OUTPUT"
           elif [ ${{ inputs.stage }} = 1 ] && [ -n "$RESUME_RUN" ]; then
-            last=$(names "$RESUME_RUN" | grep '^engine-out-x64-' | sort -V | tail -1)
+            last=$(names "$RESUME_RUN" | grep '^engine-out-${{ inputs.arch }}-' | sort -V | tail -1)
             echo "run=$RESUME_RUN" >> "$GITHUB_OUTPUT"; echo "name=$last" >> "$GITHUB_OUTPUT"
           fi
       - name: Make room
@@ -55,7 +56,7 @@ jobs:
         id: compile
         if: '!steps.look.outputs.done'
         run: |
-          engine/stage.sh x64 "$WORK" 270
+          engine/stage.sh ${{ inputs.arch }} "$WORK" 270
           if [ -d "$WORK/engine" ]; then
             tar -C "$WORK" -I 'zstd -T0 -12' -cf "$WORK/engine.tar.zst" engine
             echo finished=1 >> "$GITHUB_OUTPUT"
@@ -63,7 +64,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: '!cancelled() && !steps.look.outputs.done'
         with:
-          name: engine-out-x64-${{ inputs.stage }}
+          name: engine-out-${{ inputs.arch }}-${{ inputs.stage }}
           path: ${{ env.WORK }}/out.tar.zst
           compression-level: 0
           retention-days: 14
@@ -71,6 +72,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.compile.outputs.finished
         with:
-          name: engine-linux-x64
+          name: engine-linux-${{ inputs.arch }}
           path: ${{ env.WORK }}/engine.tar.zst
           compression-level: 0

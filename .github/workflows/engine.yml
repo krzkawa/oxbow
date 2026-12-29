@@ -1,19 +1,15 @@
-# Builds Oxbow's own engine for Linux x64 on GitHub's free machines, then
+# Builds Oxbow's own engine for Linux on GitHub's free machines, then
 # Oxbow on top of it. Runs only on the engine branch, because it takes hours.
 name: engine
 on:
   push:
     branches: [engine]
-    paths: ['engine/**', '.github/workflows/engine.yml', '.github/workflows/engine-stage.yml']
+    paths: ['engine/**', '.github/workflows/engine.yml', '.github/workflows/engine-arch.yml', '.github/workflows/engine-stage.yml']
 permissions:
   contents: read
   actions: read
 concurrency:
   group: engine
 jobs:
-  s1: { uses: ./.github/workflows/engine-stage.yml, with: { stage: 1 } }
-  s2: { needs: s1, uses: ./.github/workflows/engine-stage.yml, with: { stage: 2 } }
-  s3: { needs: s2, uses: ./.github/workflows/engine-stage.yml, with: { stage: 3 } }
-  s4: { needs: s3, uses: ./.github/workflows/engine-stage.yml, with: { stage: 4 } }
-  s5: { needs: s4, uses: ./.github/workflows/engine-stage.yml, with: { stage: 5 } }
-  test: { needs: s5, uses: ./.github/workflows/engine-test.yml, with: { run: '${{ github.run_id }}' } }
+  x64: { uses: ./.github/workflows/engine-arch.yml, with: { arch: x64 } }
+  arm64: { uses: ./.github/workflows/engine-arch.yml, with: { arch: arm64 } }

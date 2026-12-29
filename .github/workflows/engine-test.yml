@@ -5,6 +5,7 @@ on:
   workflow_call:
     inputs:
       run: { type: string, required: true }
+      arch: { type: string, required: true }
   push:
     branches: [engine]
     paths: ['crates/**', 'tests/**', 'Cargo.*', '.github/workflows/engine-test.yml']
@@ -13,7 +14,10 @@ permissions:
   actions: read
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: ${{ fromJSON(inputs.arch && format('["{0}"]', inputs.arch) || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     env:
       CEF_PATH: ${{ github.workspace }}/engine-built/engine
@@ -25,12 +29,12 @@ jobs:
         id: engine
         run: |
           run='${{ inputs.run }}'
-          [ -n "$run" ] || run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=engine-linux-x64&per_page=100" \
+          [ -n "$run" ] || run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=engine-linux-${{ matrix.arch }}&per_page=100" \
             --jq '[.artifacts[]|select(.expired|not)]|max_by(.created_at).workflow_run.id')
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
-          name: engine-linux-x64
+          name: engine-linux-${{ matrix.arch }}
           path: engine-built
           run-id: ${{ steps.engine.outputs.run }}
           github-token: ${{ github.token }}
@@ -46,6 +50,8 @@ jobs:
           # Lets Chromium's sandbox use user namespaces on Ubuntu runners.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a node tests/smoke.mjs dist/oxbow
-      - run: tar -czf oxbow-linux-x64.tar.gz -C dist .
+      - run: tar -czf oxbow-linux-${{ matrix.arch }}.tar.gz -C dist .
       - uses: actions/upload-artifact@v4
-        with: { name: oxbow-linux-x64, path: oxbow-linux-x64.tar.gz }
+        with:
+          name: oxbow-linux-${{ matrix.arch }}
+          path: oxbow-linux-${{ matrix.arch }}.tar.gz

@@ -1,0 +1,16 @@
+# The whole chain for one chip: compile in stages, then test.
+name: engine-arch
+on:
+  workflow_call:
+    inputs:
+      arch: { type: string, required: true }
+permissions:
+  contents: read
+  actions: read
+jobs:
+  s1: { uses: ./.github/workflows/engine-stage.yml, with: { stage: 1, arch: '${{ inputs.arch }}' } }
+  s2: { needs: s1, uses: ./.github/workflows/engine-stage.yml, with: { stage: 2, arch: '${{ inputs.arch }}' } }
+  s3: { needs: s2, uses: ./.github/workflows/engine-stage.yml, with: { stage: 3, arch: '${{ inputs.arch }}' } }
+  s4: { needs: s3, uses: ./.github/workflows/engine-stage.yml, with: { stage: 4, arch: '${{ inputs.arch }}' } }
+  s5: { needs: s4, uses: ./.github/workflows/engine-stage.yml, with: { stage: 5, arch: '${{ inputs.arch }}' } }
+  test: { needs: s5, uses: ./.github/workflows/engine-test.yml, with: { run: '${{ github.run_id }}', arch: '${{ inputs.arch }}' } }
